@@ -1,0 +1,475 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+
+    <h1 class="h2 mb-1">Subscription Plans</h1>
+    <p class="subtitle text-muted mb-0">
+      Manage SaaS subscription tiers, tenant capacity quotas, billing cycles, and module inclusions.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="btn btn-primary h-44-btn d-inline-flex align-items-center gap-2 px-3"
+    (click)="openCreateModal()"
+  >
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>New Subscription Plan</span>
+  </button>
+</div>
+
+<hms-kpi-grid class="d-block mb-4" [items]="kpis" label="Plan Directory summary" />
+
+@if (error) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="error" (retry)="loadPlans()" />
+}
+
+<app-toast [message]="notice" (cleared)="notice = ''" />
+
+<section class="card directory shadow-sm p-4 mb-4">
+  <div class="card-title d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+    <h2 class="h5 mb-0">Plan Directory <span class="count-pill badge bg-light text-primary border ms-2">{{ filteredPlans.length }}</span></h2>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="searchQuery" placeholder="Search plan name, code, or module..." searchLabel="Search subscription plans" [hasFilters]="!(!searchQuery && !cycleFilter && !statusFilter)" [busy]="loading"
+    [actions]="['reset', 'refresh', 'export']" (searchChange)="searchQuery = $event" (reset)="resetFilters()" (refresh)="loadPlans()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="planCycleFilter"
+          [options]="billingCycleFilterOptions"
+          [(ngModel)]="cycleFilter"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          styleClass="w-100 h-44-select"
+          aria-label="Filter billing cycle"
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+        <label for="planCycleFilter">Cycle</label>
+      </p-floatlabel>
+    </div>
+
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="planStatusFilter"
+          [options]="statusFilterOptions"
+          [(ngModel)]="statusFilter"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          styleClass="w-100 h-44-select"
+          aria-label="Filter status"
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+        <label for="planStatusFilter">Status</label>
+      </p-floatlabel>
+    </div>
+
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading">
+    <hms-data-table [columns]="columns" [rows]="filteredPlans" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" [loading]="loading"
+      noun="plans" label="Subscription plans" [emptyMessage]="'No subscription plans found. Adjust your filters or create a plan.'">
+      <ng-template hmsCell="name" let-p><span class="fw-semibold">{{ p.name }}</span> <small class="text-muted font-monospace">{{ p.code }}</small>@if (p.description) { <small class="text-muted"> {{ p.description }}</small> }</ng-template>
+      <ng-template hmsCell="price" let-p><span class="fw-semibold">{{ formatCurrency(p.price) }}</span> <small class="text-muted">{{ p.billingCycle }}</small></ng-template>
+      <ng-template hmsCell="maxBeds" let-p><b>{{ p.maxBeds }}</b> beds · <b>{{ p.maxDoctors }}</b> doctors <small class="text-muted">{{ p.maxUsers }} staff accounts max</small></ng-template>
+      <ng-template hmsCell="features" let-p>
+        @for (feat of (p.features || []).slice(0, 3); track $index) { <span class="badge bg-light text-dark border small me-1">{{ feat }}</span> }
+        @if ((p.features || []).length > 3) { <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">+{{ (p.features || []).length - 3 }} more</span> }
+        @if (!(p.features || []).length) { <span class="text-muted small">—</span> }
+      </ng-template>
+      <ng-template hmsCell="activeHospitalsCount" let-p><span class="badge bg-light text-dark border">{{ p.activeHospitalsCount ?? 0 }}</span></ng-template>
+      <ng-template hmsCell="isActive" let-p><span class="status" [attr.data-status]="p.isActive ? 'Active' : 'Inactive'">{{ p.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-p>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn edit" (click)="openEditModal(p)" title="Edit plan" aria-label="Edit plan"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span></button>
+          <button type="button" class="pt-btn cancel" [disabled]="togglingId === p.id" (click)="togglePlanStatus(p)" [title]="p.isActive ? 'Deactivate plan' : 'Activate plan'" [attr.aria-label]="p.isActive ? 'Deactivate plan' : 'Activate plan'"><i class="pi" [class.pi-ban]="p.isActive" [class.pi-replay]="!p.isActive" aria-hidden="true"></i><span class="pt-btn-text">{{ p.isActive ? 'Deactivate' : 'Activate' }}</span></button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+@if (showCreateModal) {
+  <div class="modal-backdrop fade show"></div>
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="createPlanModalTitle">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header border-bottom pb-3">
+          <div>
+            <h2 id="createPlanModalTitle" class="modal-title h5 mb-0">Create Subscription Plan</h2>
+            <p class="text-muted small mb-0">Define pricing, billing cadence, and hospital license limits.</p>
+          </div>
+          <button type="button" class="btn-close" (click)="closeCreateModal()" aria-label="Close"></button>
+        </div>
+        <form [formGroup]="createPlanForm" (ngSubmit)="submitPlan()" novalidate>
+          <div class="modal-body p-4">
+            @if (modalError) {
+              <div class="alert alert-danger mb-3" role="alert">{{ modalError }}</div>
+            }
+
+            <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+              <div class="d-flex align-items-center gap-2">
+                <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-building" aria-hidden="true"></i></span>
+                <h3 class="h6 mb-0">Identity &amp; Pricing</h3>
+              </div>
+              <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <input
+                    id="createPlanName"
+                    pInputText
+                    formControlName="name"
+                    class="w-100"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.name.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+                  />
+                  <label for="createPlanName">Plan Name <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedCreate && createPlanForm.controls.name.hasError('required')) {
+                  <small class="field-error text-danger d-block mt-1">Plan name is required.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <input id="createPlanCode" pInputText formControlName="code" class="w-100" />
+                  <label for="createPlanCode">Plan Code (optional)</label>
+                </p-floatlabel>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <input
+                    id="createPlanPrice"
+                    pInputText
+                    type="number"
+                    min="0"
+                    formControlName="price"
+                    class="w-100"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.price.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+                  />
+                  <label for="createPlanPrice">Price (INR) <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedCreate && createPlanForm.controls.price.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Enter a valid non-negative price.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="createPlanCycle"
+                    [options]="billingCycleOptions"
+                    formControlName="billingCycle"
+                    optionLabel="label"
+                    optionValue="value"
+                    appendTo="body"
+                    styleClass="w-100 h-44-select"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.billingCycle.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+                  <label for="createPlanCycle">Billing Cycle <span class="text-danger">*</span></label>
+                </p-floatlabel>
+              </div>
+
+              <div class="col-12">
+                <p-floatlabel variant="on">
+                  <input id="createPlanDesc" pInputText formControlName="description" class="w-100" />
+                  <label for="createPlanDesc">Description</label>
+                </p-floatlabel>
+              </div>
+            </div>
+
+            <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+              <div class="d-flex align-items-center gap-2">
+                <span class="step-badge">02</span>
+        <span class="section-icon amber"><i class="pi pi-th-large" aria-hidden="true"></i></span>
+                <h3 class="h6 mb-0">Capacity Quotas &amp; Included Modules</h3>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="createPlanBeds"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxBeds"
+                    class="w-100"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.maxBeds.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+                  />
+                  <label for="createPlanBeds">Max Beds <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedCreate && createPlanForm.controls.maxBeds.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="createPlanDoctors"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxDoctors"
+                    class="w-100"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.maxDoctors.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+                  />
+                  <label for="createPlanDoctors">Max Doctors <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedCreate && createPlanForm.controls.maxDoctors.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="createPlanUsers"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxUsers"
+                    class="w-100"
+                    [class.ng-invalid]="submittedCreate && createPlanForm.controls.maxUsers.invalid"
+                    [class.ng-dirty]="submittedCreate"
+                    aria-required="true"
+                  />
+                  <label for="createPlanUsers">Max Staff Users <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedCreate && createPlanForm.controls.maxUsers.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12">
+                <p-floatlabel variant="on">
+                  <textarea id="createPlanFeatures" pTextarea rows="2" class="w-100" formControlName="featuresText"></textarea>
+                  <label for="createPlanFeatures">Included Modules (comma separated)</label>
+                </p-floatlabel>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top p-3 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="closeCreateModal()" [disabled]="saving">Cancel</button>
+            <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+              @if (saving) {
+                <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+              }
+              <span>{{ saving ? 'Creating...' : 'Create Plan' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showEditModal) {
+  <div class="modal-backdrop fade show"></div>
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="editPlanModalTitle">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header border-bottom pb-3">
+          <div>
+            <h2 id="editPlanModalTitle" class="modal-title h5 mb-0">Edit Subscription Plan · {{ editPlanCode }}</h2>
+            <p class="text-muted small mb-0">Update tier pricing, capacity quotas, and module entitlements.</p>
+          </div>
+          <button type="button" class="btn-close" (click)="closeEditModal()" aria-label="Close"></button>
+        </div>
+        <form [formGroup]="editPlanForm" (ngSubmit)="submitEditPlan()" novalidate>
+          <div class="modal-body p-4">
+            @if (editModalError) {
+              <div class="alert alert-danger mb-3" role="alert">{{ editModalError }}</div>
+            }
+
+            <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+              <div class="d-flex align-items-center gap-2">
+                <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-building" aria-hidden="true"></i></span>
+                <h3 class="h6 mb-0">Plan Identity &amp; Pricing</h3>
+              </div>
+              <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <input
+                    id="editPlanName"
+                    pInputText
+                    formControlName="name"
+                    class="w-100"
+                    [class.ng-invalid]="submittedEdit && editPlanForm.controls.name.invalid"
+                    [class.ng-dirty]="submittedEdit"
+                    aria-required="true"
+                  />
+                  <label for="editPlanName">Plan Name <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedEdit && editPlanForm.controls.name.hasError('required')) {
+                  <small class="field-error text-danger d-block mt-1">Plan name is required.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-3">
+                <p-floatlabel variant="on">
+                  <input
+                    id="editPlanPrice"
+                    pInputText
+                    type="number"
+                    min="0"
+                    formControlName="price"
+                    class="w-100"
+                    [class.ng-invalid]="submittedEdit && editPlanForm.controls.price.invalid"
+                    [class.ng-dirty]="submittedEdit"
+                    aria-required="true"
+                  />
+                  <label for="editPlanPrice">Price (INR) <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedEdit && editPlanForm.controls.price.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Enter a valid price.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-3">
+                <p-floatlabel variant="on">
+                  <p-select
+                    inputId="editPlanCycle"
+                    [options]="billingCycleOptions"
+                    formControlName="billingCycle"
+                    optionLabel="label"
+                    optionValue="value"
+                    appendTo="body"
+                    styleClass="w-100 h-44-select"
+                    aria-required="true"
+
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+                  <label for="editPlanCycle">Billing Cycle <span class="text-danger">*</span></label>
+                </p-floatlabel>
+              </div>
+
+              <div class="col-12">
+                <p-floatlabel variant="on">
+                  <input id="editPlanDesc" pInputText formControlName="description" class="w-100" />
+                  <label for="editPlanDesc">Description</label>
+                </p-floatlabel>
+              </div>
+            </div>
+
+            <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+              <div class="d-flex align-items-center gap-2">
+                <span class="step-badge">02</span>
+        <span class="section-icon amber"><i class="pi pi-th-large" aria-hidden="true"></i></span>
+                <h3 class="h6 mb-0">Capacity Quotas &amp; Included Modules</h3>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="editPlanBeds"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxBeds"
+                    class="w-100"
+                    [class.ng-invalid]="submittedEdit && editPlanForm.controls.maxBeds.invalid"
+                    [class.ng-dirty]="submittedEdit"
+                    aria-required="true"
+                  />
+                  <label for="editPlanBeds">Max Beds <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedEdit && editPlanForm.controls.maxBeds.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="editPlanDoctors"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxDoctors"
+                    class="w-100"
+                    [class.ng-invalid]="submittedEdit && editPlanForm.controls.maxDoctors.invalid"
+                    [class.ng-dirty]="submittedEdit"
+                    aria-required="true"
+                  />
+                  <label for="editPlanDoctors">Max Doctors <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedEdit && editPlanForm.controls.maxDoctors.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12 col-md-4">
+                <p-floatlabel variant="on">
+                  <input
+                    id="editPlanUsers"
+                    pInputText
+                    type="number"
+                    min="1"
+                    formControlName="maxUsers"
+                    class="w-100"
+                    [class.ng-invalid]="submittedEdit && editPlanForm.controls.maxUsers.invalid"
+                    [class.ng-dirty]="submittedEdit"
+                    aria-required="true"
+                  />
+                  <label for="editPlanUsers">Max Staff Users <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if (submittedEdit && editPlanForm.controls.maxUsers.invalid) {
+                  <small class="field-error text-danger d-block mt-1">Must be at least 1.</small>
+                }
+              </div>
+
+              <div class="col-12">
+                <p-floatlabel variant="on">
+                  <textarea id="editPlanFeatures" pTextarea rows="2" class="w-100" formControlName="featuresText"></textarea>
+                  <label for="editPlanFeatures">Included Modules (comma separated)</label>
+                </p-floatlabel>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer border-top p-3 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="closeEditModal()" [disabled]="saving">Cancel</button>
+            <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+              @if (saving) {
+                <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+              }
+              <span>{{ saving ? 'Saving...' : 'Save Changes' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}

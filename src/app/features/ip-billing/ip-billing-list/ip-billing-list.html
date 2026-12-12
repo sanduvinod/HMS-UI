@@ -1,0 +1,122 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">IP Billing</h1>
+    <p class="subtitle text-muted mb-0">Inpatient bills: bed-days, daily services, doctor charges and payments, with the full history of every stay.</p>
+  </div>
+  <div class="header-actions">
+    @if (canAdmit) {
+    <button type="button" class="btn btn-primary btn-action register-btn" (click)="newBill()">
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      <span>New IP Bill</span>
+    </button>
+    }
+  </div>
+</div>
+
+<section class="patient-dash mb-4" aria-label="IP billing dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>IP Billing Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Admission period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="ipFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="ipFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="ipTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="ipTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load IP bills: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-receipt" aria-hidden="true"></i>
+      IP Bills
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by admission, patient, bed or doctor..." searchLabel="Search IP bills" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterIpStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by payment status"></p-select>
+        <label for="filterIpStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterIpStay" [options]="stayOptions" [ngModel]="stayFilter" (ngModelChange)="onStayChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by stay status"></p-select>
+        <label for="filterIpStay">{{ L.stay }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="bills()" [lazy]="true" [numbered]="true"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="bills" label="Bills table" [emptyMessage]="hasFilters ? 'No IP Bills Found. Try a different search or period.' : 'No IP Bills Found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="number" let-b let-i="index">
+        <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-home" aria-hidden="true"></i></span>
+              <span><button type="button" class="name-link text-nowrap" (click)="view(b)">{{ b.number }}</button><small class="text-muted d-block">{{ dateText(b.admittedAt) }}</small></span>
+            </div>
+      </ng-template>
+      <ng-template hmsCell="patient" let-b let-i="index">{{ b.patientName }}<small class="text-muted d-block">{{ b.patientUhid }}</small><small class="text-muted d-block">Bed {{ b.bed }}</small></ng-template>
+      <ng-template hmsCell="c2" let-b let-i="index"><b>{{ doctorName(b.doctor) }}</b>@if (doctorSpecialty(b.doctor)) { <small class="text-muted d-block">{{ doctorSpecialty(b.doctor) }}</small> }</ng-template>
+      <ng-template hmsCell="total" let-b let-i="index"><span class="fees">₹ {{ b.total | number:'1.2-2' }}</span></ng-template>
+      <ng-template hmsCell="paid" let-b let-i="index"><span class="fees">₹ {{ b.paid | number:'1.2-2' }}</span></ng-template>
+      <ng-template hmsCell="due" let-b let-i="index"><b class="fees" [class.text-danger]="b.due > 0">₹ {{ b.due | number:'1.2-2' }}</b></ng-template>
+      <ng-template hmsCell="c6" let-b let-i="index"><div class="d-flex flex-column align-items-start gap-1"><span class="status status-pill" [attr.data-status]="b.status">{{ b.status }}</span><span class="status status-pill" [attr.data-status]="b.stay">{{ b.stay }}</span></div></ng-template>
+      <ng-template hmsCell="actions" let-b>
+            <div class="pt-btn-group">
+              <button type="button" class="pt-btn view" title="View bill" aria-label="View bill" (click)="view(b)">
+                <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+              </button>
+              <button type="button" class="pt-btn invoice" title="Invoice" aria-label="Invoice" (click)="invoice(b)">
+                <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
+              </button>
+              @if (canAddServices && b.stay === 'Admitted') {
+              <button type="button" class="pt-btn services" title="Add services" aria-label="Add services" (click)="addServices(b)">
+                <i class="pi pi-plus-circle" aria-hidden="true"></i><span class="pt-btn-text">Services</span>
+              </button>
+              }
+              @if (canCollect && b.due > 0) {
+              <button type="button" class="pt-btn edit" title="Collect payment" aria-label="Collect payment" (click)="collect(b)">
+                <i class="pi pi-wallet" aria-hidden="true"></i><span class="pt-btn-text">Collect</span>
+              </button>
+              }
+              @if (canDischarge && b.stay === 'Admitted') {
+              <button type="button" class="pt-btn edit" title="Discharge patient" aria-label="Discharge patient" (click)="discharge(b)">
+                <i class="pi pi-sign-out" aria-hidden="true"></i><span class="pt-btn-text">Discharge</span>
+              </button>
+              }
+            </div>
+          </ng-template>
+    </hms-data-table>
+  </div>
+</section>

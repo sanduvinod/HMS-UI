@@ -1,0 +1,20 @@
+
+.status[data-status='Settled'], .status[data-status='Discharged'] { background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success); }
+.status[data-status='Refund pending'] { background: #fff7e6; border-color: #f3d99b; color: #9a6700; }
+.status[data-status='Admitted'] { background: var(--kpi-blue-soft); border-color: var(--info-border); color: var(--kpi-blue); }
+.qty-input { width: 72px; text-align: center; }
+.doctor-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--purple-soft, #f1eafe); color: var(--purple, #7c3aed); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sheet-table td { white-space: nowrap; }
+.sheet-table td.desc-cell { white-space: normal; min-width: 130px; }
+.sheet-table th, .sheet-table td { padding-left: 6px; padding-right: 6px; }
+.qty-input { width: 60px; }
+.doctor-totals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.timeline-line { display: block; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.timeline-line:last-child { border-bottom: 0; }
+@media (max-width: 575.98px) {
+  .add-card form .btn-action, .add-card .queue-save .btn-action { width: 100%; }
+}
+
+.group-row td { background: #f4f7fb; font-weight: 700; font-size: .82rem; letter-spacing: .02em; color: #0b5394; padding: .45rem .75rem; }
+.group-row .group-total { float: right; font-weight: 700; color: #111827; }
+.dx-chip { display: inline-block; margin: 2px 6px 0 0; padding: 1px 8px; border-radius: 999px; background: #eef4ff; color: #0b5394; font-size: .72rem; }

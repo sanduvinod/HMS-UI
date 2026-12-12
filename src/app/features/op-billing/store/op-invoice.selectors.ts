@@ -1,0 +1,25 @@
+import { createFeatureSelector, createSelector } from '@ngrx/store';
+import { OpInvoiceState } from '../models/op-invoice.model';
+import { opInvoiceFeatureKey } from './op-invoice.reducer';
+
+const f = createFeatureSelector<OpInvoiceState>(opInvoiceFeatureKey);
+export const selectOpInvoices = createSelector(f, s => s.items);
+export const selectOpTotal = createSelector(f, s => s.totalRecords);
+export const selectOpTotalAll = createSelector(f, s => s.totalAll);
+export const selectOpPeriodCount = createSelector(f, s => s.periodCount);
+export const selectOpBilled = createSelector(f, s => s.periodBilled);
+export const selectOpCollected = createSelector(f, s => s.periodCollected);
+export const selectOpDue = createSelector(f, s => s.periodDue);
+export const selectOpStatusCounts = createSelector(f, s => s.statusCounts);
+export const selectOpLoading = createSelector(f, s => s.loading);
+export const selectOpError = createSelector(f, s => s.error);
+export const selectOpFilters = createSelector(f, s => s.filters);
+export const selectCurrentOpInvoice = createSelector(f, s => s.current);
+export const selectCurrentOpError = createSelector(f, s => s.currentError);
+export const selectOpHistory = createSelector(f, s => s.history);
+export const selectOpHistoryLoading = createSelector(f, s => s.historyLoading);
+export const selectOpHistoryError = createSelector(f, s => s.historyError);
+export const selectOpSaving = createSelector(f, s => s.saving);
+export const selectOpSaveSuccess = createSelector(f, s => s.saveSuccess);
+export const selectOpSaveError = createSelector(f, s => s.saveError);
+export const selectOpCreatedId = createSelector(f, s => s.createdId);

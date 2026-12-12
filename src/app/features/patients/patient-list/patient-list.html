@@ -1,0 +1,110 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Patients Directory</h1>
+    <p class="subtitle text-muted mb-0">Search, register and manage patient records across the hospital.</p>
+  </div>
+  @if (canRegister) {
+  <button id="registerButton" type="button" class="btn btn-primary btn-action register-btn" (click)="openRegistration()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Register Patient</span>
+  </button>
+  }
+</div>
+
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+<section class="patient-dash mb-4" aria-label="Patient dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Patient Dashboard</span>
+    </div>
+    <p-selectbutton
+      class="period-switch"
+      [options]="periodOptions"
+      [ngModel]="period()"
+      (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      size="small"
+      aria-label="Registration period"
+    ></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="customFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="customFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="customTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="customTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Patient figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load patient records: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-users" aria-hidden="true"></i>
+      Patient Records
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, UHID, phone or city..." searchLabel="Search patients" [hasFilters]="hasFilters"
+    [busy]="loading() || refreshing()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()"
+    (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-12 col-sm-5 col-lg-3">
+      <p-floatlabel variant="on">
+        <p-select inputId="patientSexFilter" [options]="sexOptions" [ngModel]="sexFilter"
+          (ngModelChange)="onSexFilterChange($event)" optionLabel="label" optionValue="value"
+          styleClass="w-100 h-44-select" aria-label="Filter by gender"></p-select>
+        <label for="patientSexFilter">{{ L.sex }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="patients()" [lazy]="true" [numbered]="true" trackKey="apiId"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="patients" label="Patient records" [emptyMessage]="hasFilters ? 'No patients found. Try a different search or period.' : 'No patients found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-p let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2" aria-hidden="true">{{ initials(p.name) }}</span>
+          <button type="button" class="name-link" (click)="view(p)">{{ p.name }}</button>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="id" let-p><span class="record-id">{{ p.id }}</span></ng-template>
+      <ng-template hmsCell="age" let-p>{{ ageText(p) }}</ng-template>
+      <ng-template hmsCell="registered" let-p>{{ dateText(p.registered) }}</ng-template>
+      <ng-template hmsCell="actions" let-p>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn view" title="View patient" [attr.aria-label]="'View ' + p.name" (click)="view(p)">
+            <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+          </button>
+          @if (canEditPatients) {
+          <button type="button" class="pt-btn edit" title="Edit patient" [attr.aria-label]="'Edit ' + p.name" (click)="editPatient(p)">
+            <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+          </button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>

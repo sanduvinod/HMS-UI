@@ -1,0 +1,25 @@
+.pay-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border, #e5e7eb); margin-bottom: 1rem; }
+.pay-tab { border: 0; background: transparent; padding: .65rem 1.1rem; font-weight: 600; color: var(--text-muted, #64748b); border-bottom: 3px solid transparent; display: inline-flex; gap: .5rem; align-items: center; }
+.pay-tab.active { color: var(--primary, #2563eb); border-bottom-color: var(--primary, #2563eb); }
+.amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt-r { color: #0f766e; font-weight: 600; }
+.amt-h { color: #6d28d9; font-weight: 600; }
+.amt-o { color: #b45309; font-weight: 600; }
+.pt-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+.pt-chip.op { background: #dbeafe; color: #1d4ed8; }
+.pt-chip.ip { background: #fce7f3; color: #be185d; }
+.pay-status { display: inline-flex; align-items: center; gap: .35rem; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+.pay-status.pending { background: #fef3c7; color: #92400e; }
+.pay-status.settled { background: #dcfce7; color: #166534; }
+.bill-card { border: 1px solid var(--border, #e5e7eb); border-radius: .5rem; padding: .85rem 1rem; margin-bottom: .75rem; }
+.bill-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.cat-table { width: 100%; font-size: .85rem; border-collapse: collapse; }
+.cat-table th { text-align: left; font-weight: 600; color: var(--text-muted, #64748b); padding: .3rem .4rem; border-bottom: 1px solid var(--border, #e5e7eb); }
+.cat-table td { padding: .3rem .4rem; border-bottom: 1px solid #f1f5f9; }
+.cat-table th.r, .cat-table td.r { text-align: right; }
+.cat-table tfoot td { font-weight: 700; border-top: 2px solid var(--border, #e5e7eb); border-bottom: 0; }
+.sum-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+.sum-strip > div { background: #f8fafc; border-radius: .5rem; padding: .55rem .75rem; }
+.sum-strip small { display: block; color: var(--text-muted, #64748b); font-size: .72rem; }
+.sum-strip strong { font-variant-numeric: tabular-nums; font-size: .95rem; }
+.pay-toast { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 2000; background: #166534; color: #fff; padding: .75rem 1rem; border-radius: .5rem; max-width: 26rem; box-shadow: 0 8px 24px rgba(0,0,0,.2); }

@@ -1,0 +1,175 @@
+/*
+ * One design for every dashboard figure card: list-screen KPIs (.summary-grid / .kpi-grid),
+ * the hospital dashboard (.dash-tile), analytics (.an-tile) and diagnostics (.dx-tile).
+ * Screens must not restyle these locally. Numbers scale with their card and wrap rather than
+ * being cut off, so growing totals always stay readable.
+ */
+
+/* ---------- Grid: as many columns as fit; two on phones; one on very narrow screens ---------- */
+.summary-grid,
+.summary-grid.dash-cards,
+.kpi-grid,
+.dash-tiles,
+.dx-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+.dash-tiles,
+.dx-tiles,
+.kpi-grid { margin-bottom: 16px; }
+
+/* ---------- Card ---------- */
+.summary-grid > .summary-card,
+.kpi-grid > .summary-card,
+.dash-tile,
+.an-tile,
+.dx-tile {
+  --tint: var(--kpi-teal, #0d9488);
+  position: relative;
+  min-width: 0;
+  min-height: 104px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--tint) 22%, var(--border));
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 9%, var(--surface)), var(--surface) 70%);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  text-align: left;
+}
+.summary-grid > .summary-card,
+.kpi-grid > .summary-card,
+.dash-tile { display: flex; align-items: flex-start; gap: 0; }
+
+.summary-grid > :nth-child(5n + 2), .kpi-grid > :nth-child(5n + 2), .dx-tiles > :nth-child(5n + 2) { --tint: var(--purple, #7c3aed); }
+.summary-grid > :nth-child(5n + 3), .kpi-grid > :nth-child(5n + 3), .dx-tiles > :nth-child(5n + 3) { --tint: var(--kpi-blue, #2563eb); }
+.summary-grid > :nth-child(5n + 4), .kpi-grid > :nth-child(5n + 4), .dx-tiles > :nth-child(5n + 4) { --tint: var(--kpi-rose, #e11d48); }
+.summary-grid > :nth-child(5n + 5), .kpi-grid > :nth-child(5n + 5), .dx-tiles > :nth-child(5n + 5) { --tint: var(--kpi-amber, #d97706); }
+.dash-tile.purple { --tint: var(--purple, #7c3aed); }
+.dash-tile.coral { --tint: var(--kpi-rose, #e11d48); }
+.dash-tile.blue { --tint: var(--kpi-blue, #2563eb); }
+.an-tile.t-blue { --tint: var(--kpi-blue, #2563eb); }
+.an-tile.t-violet { --tint: var(--purple, #7c3aed); }
+.an-tile.t-amber { --tint: var(--kpi-amber, #d97706); }
+.an-tile.t-rose { --tint: var(--kpi-rose, #e11d48); }
+.an-tile.t-green { --tint: var(--chart-success, #16a34a); }
+
+/* Whole-card links and buttons */
+button.dash-tile, a.an-tile, .summary-card.cursor-pointer { transition: transform .15s, box-shadow .15s, border-color .15s; }
+button.dash-tile:hover, a.an-tile:hover, .summary-card.cursor-pointer:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: var(--tint); }
+button.dash-tile:focus-visible, a.an-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- Icon: a small chip in the top-right corner ---------- */
+.summary-grid > .summary-card > .summary-icon,
+.kpi-grid > .summary-card > .summary-icon,
+.dash-tile > .dash-tile-icon,
+.an-tile > .an-ic {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tint) 15%, var(--surface));
+  color: var(--tint);
+  font-size: 15px;
+}
+.summary-card > .summary-icon > .pi,
+.dash-tile-icon > .pi { font-size: 15px !important; }
+
+/* ---------- Label, number, note ---------- */
+.summary-grid > .summary-card > div:not(.summary-icon),
+.kpi-grid > .summary-card > div:not(.summary-icon),
+.dash-tile > span:not(.dash-tile-icon) { flex: 1 1 auto; width: 100%; min-width: 0; container-type: inline-size; }
+.an-tile, .dx-tile { container-type: inline-size; }
+
+.summary-card .stat-label,
+.dash-tile-label,
+.an-tile > span:not(.an-ic),
+.dx-tile > span {
+  display: block;
+  padding-right: 40px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.summary-grid .summary-card strong,
+.kpi-grid .summary-card strong,
+.dash-tile strong,
+.an-tile > strong,
+.dx-tile > b {
+  display: block;
+  margin: 8px 0 0;
+  font-size: clamp(1.25rem, 15cqi, 1.875rem) !important;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.an-tile.warn > strong { color: var(--chart-6); }
+
+.summary-card strong small,
+.dash-tile small,
+.an-tile > small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: normal;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+/* A number with a badge beside it (platform dashboard) drops the badge below when space runs out. */
+.kpi-grid .summary-card .d-flex { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
+
+/* Split figures (female / male / other and the like) */
+.summary-grid .gender-row { margin-top: 8px; gap: 6px 12px; }
+.summary-grid .gender-row .g b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 575.98px) {
+  .summary-grid,
+  .summary-grid.dash-cards,
+  .kpi-grid,
+  .dash-tiles,
+  .dx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  /* An odd last card fills the row instead of leaving a hole. */
+  .summary-grid > :last-child:nth-child(odd),
+  .kpi-grid > :last-child:nth-child(odd),
+  .dash-tiles > :last-child:nth-child(odd),
+  .dx-tiles > :last-child:nth-child(odd),
+  .summary-grid > .gender-card,
+  .summary-grid > .summary-card:nth-child(odd):has(+ .gender-card) { grid-column: 1 / -1; }
+  .summary-grid > .summary-card,
+  .kpi-grid > .summary-card,
+  .dash-tile,
+  .an-tile,
+  .dx-tile { min-height: 92px; padding: 12px; }
+  .summary-grid > .summary-card > .summary-icon,
+  .kpi-grid > .summary-card > .summary-icon,
+  .dash-tile > .dash-tile-icon,
+  .an-tile > .an-ic { top: 10px; right: 10px; width: 28px; height: 28px; font-size: 13px; }
+  .summary-card .stat-label,
+  .dash-tile-label,
+  .an-tile > span:not(.an-ic),
+  .dx-tile > span { padding-right: 32px; font-size: 11px !important; letter-spacing: .02em; }
+}
+@media (max-width: 339.98px) {
+  .summary-grid,
+  .summary-grid.dash-cards,
+  .kpi-grid,
+  .dash-tiles,
+  .dx-tiles { grid-template-columns: minmax(0, 1fr); }
+}

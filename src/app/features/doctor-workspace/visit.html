@@ -1,0 +1,317 @@
+<div class="mb-3">
+  <button type="button" class="btn btn-link px-0" (click)="back()"><i class="pi pi-arrow-left me-1" aria-hidden="true"></i>Back to today’s patients</button>
+</div>
+
+@if (loading() && !record()) {
+  <div class="card p-4 text-muted" role="status" aria-live="polite"><i class="pi pi-spin pi-spinner me-2" aria-hidden="true"></i>Opening the patient record…</div>
+} @else if (error() && !record()) {
+  <hms-state-block kind="error" [message]="error()" (retry)="load()" />
+} @else if (record(); as r) {
+  <!-- Header -->
+  <section class="card dv-head mb-3" aria-label="Patient summary">
+    <div class="dv-head-main">
+      <span class="patient-avatar" [class.lilac]="r.encounter.careType === 'IP'"><i class="pi" [class]="isIp() ? 'pi-home' : 'pi-user'" aria-hidden="true"></i></span>
+      <div class="dv-title">
+        <h1 class="h4 mb-1">{{ r.patient.fullName }}
+          <span class="dw-type ms-2" [class.ip]="isIp()">{{ r.encounter.careType }}</span>
+          <hms-status-badge class="ms-2" [status]="r.encounter.state" [tone]="r.encounter.state === 'Open' ? 'info' : 'neutral'" />
+        </h1>
+        <div class="text-muted small">
+          {{ r.patient.uhid }}
+          @if (r.patient.ageYears !== null) { · {{ r.patient.ageYears }}y }@if (r.patient.gender) { · {{ r.patient.gender }} }@if (r.patient.bloodGroup) { · {{ r.patient.bloodGroup }} }
+          · {{ isIp() ? 'Admission ' + r.encounter.admissionNumber : 'Appointment ' + r.encounter.appointmentNumber }}
+          @if (!isIp() && r.encounter.appointmentTime) { · {{ r.encounter.appointmentTime }} }
+          @if (isIp() && r.encounter.bed) { · Bed {{ r.encounter.bed }} }
+        </div>
+        <div class="text-muted small">{{ r.encounter.doctorName }} · Nurse: {{ r.encounter.nurseName || 'not assigned' }}</div>
+      </div>
+    </div>
+    <div class="dv-actions">
+      @if (canWrite()) {
+        @if (r.canStart) { <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="start()"><i class="pi pi-play me-1" aria-hidden="true"></i>Start consultation</button> }
+        @if (r.encounter.state === 'Open' && r.consultation?.status !== 'Finalized') {
+          <button type="button" class="btn btn-outline-primary" [disabled]="busy()" (click)="saveDraft()"><i class="pi pi-save me-1" aria-hidden="true"></i>Save draft</button>
+          <button type="button" class="btn btn-success" [disabled]="busy()" (click)="complete()"><i class="pi pi-check me-1" aria-hidden="true"></i>Complete consultation</button>
+        }
+        @if (r.canClose) { <button type="button" class="btn btn-dark" [disabled]="busy()" (click)="closeAppointment()"><i class="pi pi-lock me-1" aria-hidden="true"></i>Close appointment</button> }
+      }
+    </div>
+  </section>
+
+  @if (r.encounter.state === 'Closed') {
+    <div class="alert alert-secondary py-2 small" role="status"><i class="pi pi-lock me-2" aria-hidden="true"></i>This visit is closed. The record is read-only; nothing can be added to it.</div>
+  } @else if (r.consultation?.status === 'Finalized') {
+    <div class="alert alert-success py-2 small" role="status"><i class="pi pi-check-circle me-2" aria-hidden="true"></i>
+      Consultation completed{{ r.consultation!.finalizedBy ? ' by ' + r.consultation!.finalizedBy : '' }}.
+      @if (!isIp()) { Close the appointment when the visit is over; you can still add orders until then. }
+    </div>
+  }
+
+  <ul class="nav nav-pills gap-2 mb-3 dv-tabs" role="tablist">
+    @for (t of tabs; track t.key) {
+      <li class="nav-item">
+        <button type="button" class="nav-link" role="tab" [class.active]="tab() === t.key" [attr.aria-selected]="tab() === t.key" (click)="tab.set(t.key)">
+          <i class="pi {{ t.icon }} me-1" aria-hidden="true"></i>{{ t.label }}
+          @if (t.key === 'orders' && cartCount() > 0) { <span class="badge bg-primary ms-1">{{ cartCount() }}</span> }
+        </button>
+      </li>
+    }
+  </ul>
+
+  @switch (tab()) {
+    @case ('overview') {
+      <div class="row g-3">
+        <div class="col-12 col-lg-5">
+          <section class="card p-3 h-100" aria-label="Patient information">
+            <h2 class="h6 mb-3">Patient information</h2>
+            <dl class="dv-dl">
+              <dt>Phone</dt><dd>{{ r.patient.phone || '—' }}</dd>
+              <dt>Email</dt><dd>{{ r.patient.email || '—' }}</dd>
+              <dt>Date of birth</dt><dd>{{ r.patient.dob ? (r.patient.dob | date: 'dd MMM yyyy') : '—' }}</dd>
+              <dt>Address</dt><dd>{{ r.patient.address || '—' }}</dd>
+              <dt>Emergency contact</dt><dd>{{ r.patient.emergencyContact || '—' }}</dd>
+              <dt>Visit</dt><dd>{{ isIp() ? 'Inpatient · ' + (r.admissionReason || 'admitted') : 'Outpatient · ' + (r.encounter.appointmentStatus || '') }}</dd>
+            </dl>
+          </section>
+        </div>
+        <div class="col-12 col-lg-7">
+          <section class="card p-3 h-100" aria-label="Vitals">
+            <h2 class="h6 mb-3">Latest vitals</h2>
+            @if (r.latestVitals; as v) {
+              <div class="dv-vitals" [class.crit]="v.critical">
+                <div><span>BP</span><b>{{ v.systolicBp ? v.systolicBp + '/' + v.diastolicBp : '—' }}</b></div>
+                <div><span>Pulse</span><b>{{ v.pulseRate ?? '—' }}</b></div>
+                <div><span>Temp °C</span><b>{{ v.temperatureC ?? '—' }}</b></div>
+                <div><span>SpO₂ %</span><b>{{ v.spo2 ?? '—' }}</b></div>
+                <div><span>Resp</span><b>{{ v.respiratoryRate ?? '—' }}</b></div>
+                <div><span>Weight kg</span><b>{{ v.weightKg ?? '—' }}</b></div>
+                <div><span>Sugar</span><b>{{ v.bloodSugar ?? '—' }}</b></div>
+              </div>
+              <p class="small text-muted mt-2 mb-0">Recorded {{ v.recordedAtUtc | date: 'dd MMM, HH:mm' }} by {{ v.nurseName }}@if (v.critical) { · <b class="dw-crit">needs attention</b> }@if (v.notes) { · {{ v.notes }} }</p>
+            } @else { <p class="text-muted mb-0">No vitals recorded yet. The nurse records them from the nursing board.</p> }
+            @if (r.vitalsHistory.length > 1) {
+              <div class="table-responsive mt-3">
+                <table class="table table-sm nc-table mb-0">
+                  <thead><tr><th>When</th><th>BP</th><th>Pulse</th><th>Temp</th><th>SpO₂</th><th>By</th></tr></thead>
+                  <tbody>
+                    @for (h of r.vitalsHistory; track h.recordedAtUtc) {
+                      <tr [class.dw-crit]="h.critical"><td>{{ h.recordedAtUtc | date: 'dd MMM HH:mm' }}</td><td>{{ h.systolicBp ? h.systolicBp + '/' + h.diastolicBp : '—' }}</td><td>{{ h.pulseRate ?? '—' }}</td><td>{{ h.temperatureC ?? '—' }}</td><td>{{ h.spo2 ?? '—' }}</td><td>{{ h.nurseName }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        </div>
+        @if (r.nursingNotes.length) {
+          <div class="col-12">
+            <section class="card p-3" aria-label="Nursing notes">
+              <h2 class="h6 mb-3">Nursing notes</h2>
+              <ul class="dv-notes">
+                @for (n of r.nursingNotes; track $index) {
+                  <li><b>{{ n.kind }}</b> · {{ n.nurseName }} · <span class="text-muted">{{ n.recordedAtUtc | date: 'dd MMM HH:mm' }}</span><div>{{ n.text }}</div></li>
+                }
+              </ul>
+            </section>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('consult') {
+      <section class="card p-3" aria-label="Consultation">
+        @if (!r.consultation && !canWrite()) { <p class="text-muted mb-0">No consultation has been written for this visit.</p> }
+        @else {
+          @if (r.canStart && canWrite()) { <div class="alert alert-info py-2 small">The patient is waiting. Use “Start consultation” to begin; you can also just write the notes.</div> }
+          <div class="row g-3">
+            <div class="col-12 col-md-6"><label class="form-label" for="dvCc">Chief complaint *</label>
+              <textarea id="dvCc" class="form-control" rows="2" maxlength="1000" [disabled]="locked()" [(ngModel)]="f.chiefComplaint" (ngModelChange)="markDirty()"></textarea></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="dvHx">History</label>
+              <textarea id="dvHx" class="form-control" rows="2" maxlength="2000" [disabled]="locked()" [(ngModel)]="f.history" (ngModelChange)="markDirty()"></textarea></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="dvAl">Allergies * <small class="text-muted">(write “No known allergies” if none)</small></label>
+              <input id="dvAl" class="form-control" maxlength="300" [disabled]="locked()" [(ngModel)]="f.allergies" (ngModelChange)="markDirty()" /></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="dvEx">Examination / clinical notes</label>
+              <textarea id="dvEx" class="form-control" rows="2" maxlength="2000" [disabled]="locked()" [(ngModel)]="f.examination" (ngModelChange)="markDirty()"></textarea></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="dvDx">Diagnosis *</label>
+              <textarea id="dvDx" class="form-control" rows="2" maxlength="1000" [disabled]="locked()" [(ngModel)]="f.diagnosis" (ngModelChange)="markDirty()"></textarea></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="dvAd">Treatment instructions *</label>
+              <textarea id="dvAd" class="form-control" rows="2" maxlength="2000" [disabled]="locked()" [(ngModel)]="f.advice" (ngModelChange)="markDirty()"></textarea></div>
+            <div class="col-12 col-md-4"><label class="form-label" for="dvFu">Follow-up date</label>
+              <input id="dvFu" type="date" class="form-control" [disabled]="locked()" [(ngModel)]="f.followUpDate" (ngModelChange)="markDirty()" /></div>
+          </div>
+          @if (r.consultation?.medicines?.length) {
+            <h3 class="h6 mt-4">Medicines prescribed in this consultation</h3>
+            <ul class="dv-notes">
+              @for (m of r.consultation!.medicines; track $index) { <li><b>{{ m.name }}</b> {{ m.dose }} · {{ m.route }} · {{ m.frequency }} · {{ m.duration }}@if (m.instructions) { · {{ m.instructions }} }</li> }
+            </ul>
+          }
+          <p class="small text-muted mt-3 mb-0">Vitals are copied from the nurse’s latest reading when you save. Medicines and tests are ordered under <b>Orders</b>.@if (dirty()) { <span class="ms-2 text-warning">Unsaved changes.</span> }</p>
+        }
+      </section>
+    }
+
+    @case ('orders') {
+      @if (!canOrder()) {
+        <div class="alert alert-secondary py-2 small" role="status">Orders cannot be added: {{ r.encounter.state === 'Closed' ? 'this visit is closed.' : canWrite() ? 'the patient is not checked in.' : 'you do not have permission to order.' }}</div>
+      }
+      @if (lastResult(); as res) {
+        <section class="card p-3 mb-3 dv-result" aria-live="polite">
+          <div class="d-flex justify-content-between align-items-start">
+            <h2 class="h6 mb-2"><i class="pi pi-check-circle text-success me-1" aria-hidden="true"></i>{{ res.replayed ? 'Already placed' : 'Orders placed' }}</h2>
+            <button type="button" class="btn-close" aria-label="Dismiss" (click)="lastResult.set(null)"></button>
+          </div>
+          <ul class="dv-notes mb-1">
+            @for (l of res.lines; track $index) { <li><b>{{ l.kind }}</b> · {{ l.name }}@if (l.quantity > 1) { × {{ l.quantity }} } · <hms-status-badge [status]="statusLabel(l.status)" [tone]="statusTone(l.status)" />@if (l.reference) { <span class="text-muted"> · {{ l.reference }}</span> }</li> }
+          </ul>
+          @if (res.heldForPayment > 0) { <p class="small text-muted mb-0"><i class="pi pi-info-circle me-1" aria-hidden="true"></i>{{ res.heldForPayment }} test(s) reach the laboratory or radiology worklist once invoice {{ res.invoiceNumber }} is paid in full.</p> }
+        </section>
+      }
+      @if (canOrder()) {
+        <div class="row g-3">
+          <div class="col-12 col-xl-7">
+            <section class="card p-3 h-100" aria-label="Find tests and services">
+              <h2 class="h6 mb-1">Tests and services</h2>
+              <p class="small text-muted">Laboratory, radiology and {{ isIp() ? 'inpatient' : 'outpatient' }} services. {{ isIp() ? 'They are charged to the admission.' : 'They go on the visit’s OP invoice.' }}</p>
+              <div class="row g-2 mb-2">
+                <div class="col-12 col-md-7"><input class="form-control" type="search" placeholder="Search by name…" aria-label="Search tests and services" [(ngModel)]="serviceSearch" (ngModelChange)="onServiceSearch()" /></div>
+                <div class="col-12 col-md-5"><p-select [options]="categories()" [(ngModel)]="category" (ngModelChange)="searchCatalog()" optionLabel="label" optionValue="value" styleClass="w-100" aria-label="Category"></p-select></div>
+              </div>
+              @if (searching()) { <p class="text-muted small"><i class="pi pi-spin pi-spinner me-1" aria-hidden="true"></i>Searching…</p> }
+              @else if (catalog().length === 0) { <p class="text-muted small mb-0">{{ serviceSearch || category ? 'Nothing matches.' : 'Search or pick a category to see what can be ordered.' }}</p> }
+              <ul class="dv-pick">
+                @for (c of catalog(); track c.id) {
+                  <li>
+                    <div><b>{{ c.name }}</b><small class="d-block text-muted">{{ c.category }} · ₹{{ c.price | number: '1.0-2' }}</small></div>
+                    <button type="button" class="btn btn-sm" [class.btn-outline-primary]="!inCart(c)" [class.btn-secondary]="inCart(c)" (click)="addService(c)" [attr.aria-label]="'Add ' + c.name">{{ inCart(c) ? 'Added +' : 'Add' }}</button>
+                  </li>
+                }
+              </ul>
+
+              @if (canPrescribe()) {
+                <h2 class="h6 mt-4 mb-1">Prescribe medicines</h2>
+                <div class="d-flex gap-2 mb-2">
+                  <input class="form-control" type="search" placeholder="Medicine name…" aria-label="Search medicines" [(ngModel)]="medicineSearch" (ngModelChange)="searchMedicines()" (keydown.enter)="addMedicine(medicineSearch)" />
+                  <button type="button" class="btn btn-outline-primary" [disabled]="!medicineSearch.trim()" (click)="addMedicine(medicineSearch)">Add</button>
+                </div>
+                <ul class="dv-pick">
+                  @for (m of medicineHits(); track m.name) {
+                    <li><div><b>{{ m.name }}</b><small class="d-block text-muted">{{ m.form }} · ₹{{ m.unitPrice | number: '1.0-2' }}</small></div>
+                      <button type="button" class="btn btn-sm btn-outline-primary" (click)="addMedicine(m.name, m.form)">Add</button></li>
+                  }
+                </ul>
+              } @else { <p class="small text-muted mt-3 mb-0">You do not have permission to prescribe medicines.</p> }
+            </section>
+          </div>
+
+          <div class="col-12 col-xl-5">
+            <section class="card p-3 h-100" aria-label="Order cart">
+              <h2 class="h6 mb-3">Order cart</h2>
+              @if (cartCount() === 0) { <p class="text-muted mb-0">Nothing added yet. Everything in the cart is sent together in one submit.</p> }
+              @for (l of cart(); track l.item.id) {
+                <div class="dv-line">
+                  <div class="flex-grow-1"><b>{{ l.item.name }}</b><small class="d-block text-muted">{{ l.item.category }} · ₹{{ l.item.price * l.quantity | number: '1.0-2' }}</small></div>
+                  <input type="number" min="1" max="99" class="form-control form-control-sm dv-qty" [ngModel]="l.quantity" (ngModelChange)="setQty(l, $event)" [attr.aria-label]="'Quantity of ' + l.item.name" />
+                  <button type="button" class="btn btn-sm btn-link text-danger" (click)="removeService(l)" [attr.aria-label]="'Remove ' + l.item.name"><i class="pi pi-times" aria-hidden="true"></i></button>
+                </div>
+              }
+              @for (m of meds(); track $index; let i = $index) {
+                <div class="dv-med">
+                  <div class="d-flex justify-content-between align-items-center"><b>{{ m.medicineName }}</b>
+                    <button type="button" class="btn btn-sm btn-link text-danger" (click)="removeMed(i)" [attr.aria-label]="'Remove ' + m.medicineName"><i class="pi pi-times" aria-hidden="true"></i></button></div>
+                  <div class="row g-2">
+                    <div class="col-6"><input class="form-control form-control-sm" placeholder="Dose (e.g. 500 mg)" aria-label="Dose" [ngModel]="m.dose" (ngModelChange)="patchMed(i, { dose: $event })" /></div>
+                    <div class="col-6"><input class="form-control form-control-sm" placeholder="Frequency (1-0-1)" aria-label="Frequency" [ngModel]="m.frequency" (ngModelChange)="patchMed(i, { frequency: $event })" /></div>
+                    <div class="col-4"><input class="form-control form-control-sm" placeholder="Duration" aria-label="Duration" [ngModel]="m.duration" (ngModelChange)="patchMed(i, { duration: $event })" /></div>
+                    <div class="col-4"><input class="form-control form-control-sm" placeholder="Route" aria-label="Route" [ngModel]="m.route" (ngModelChange)="patchMed(i, { route: $event })" /></div>
+                    <div class="col-4"><input type="number" min="1" class="form-control form-control-sm" placeholder="Qty" aria-label="Quantity" [ngModel]="m.quantity" (ngModelChange)="patchMed(i, { quantity: +$event })" /></div>
+                    <div class="col-12"><input class="form-control form-control-sm" placeholder="Instructions (optional)" aria-label="Instructions" [ngModel]="m.instructions" (ngModelChange)="patchMed(i, { instructions: $event })" /></div>
+                  </div>
+                </div>
+              }
+              @if (cart().length) {
+                <div class="d-flex justify-content-between small mt-2"><span class="text-muted">Estimated charges</span><b>₹{{ cartTotal() | number: '1.0-2' }}</b></div>
+                <div class="mt-2"><label class="form-label small mb-1" for="dvPri">Priority for tests</label>
+                  <p-select inputId="dvPri" [options]="priorityOptions" [(ngModel)]="priority" optionLabel="label" optionValue="value" styleClass="w-100"></p-select></div>
+              }
+              @if (orderError()) { <div class="alert alert-danger py-2 small mt-3 mb-0" role="alert">{{ orderError() }}</div> }
+              <button type="button" class="btn btn-primary w-100 mt-3" [disabled]="submitting() || cartCount() === 0" (click)="submit()">
+                @if (submitting()) { <i class="pi pi-spin pi-spinner me-1" aria-hidden="true"></i>Sending… } @else { <i class="pi pi-send me-1" aria-hidden="true"></i>Submit all orders ({{ cartCount() }}) }
+              </button>
+              <p class="small text-muted mt-2 mb-0">Submitting orders never closes the appointment.@if (!isIp()) { Tests wait for payment of the whole OP invoice before the laboratory sees them. }</p>
+            </section>
+          </div>
+        </div>
+      }
+
+      <section class="card p-3 mt-3" aria-label="Orders for this patient">
+        <h2 class="h6 mb-3">Laboratory and radiology orders</h2>
+        @if (r.diagnosticOrders.length === 0) { <p class="text-muted mb-0">No tests have been ordered for this patient.</p> }
+        @else {
+          <div class="table-responsive"><table class="table table-sm nc-table mb-0">
+            <thead><tr><th>Order</th><th>Test</th><th>Dept</th><th>Status</th><th>Ordered</th></tr></thead>
+            <tbody>@for (o of r.diagnosticOrders; track o.id) {
+              <tr><td class="record-id">{{ o.orderNumber }}</td><td>{{ o.testName }}@if (o.priority === 'Urgent') { <span class="badge bg-danger ms-1">Urgent</span> }</td><td>{{ o.department }}</td>
+                <td><hms-status-badge [status]="statusLabel(o.status)" [tone]="statusTone(o.status)" /></td><td>{{ o.createdAtUtc | date: 'dd MMM HH:mm' }}</td></tr>
+            }</tbody></table></div>
+        }
+      </section>
+    }
+
+    @case ('history') {
+      <div class="row g-3">
+        <div class="col-12 col-xl-6">
+          <section class="card p-3 h-100" aria-label="Previous consultations">
+            <h2 class="h6 mb-3">Previous consultations and treatment</h2>
+            @if (r.previousConsultations.length === 0) { <p class="text-muted mb-0">No earlier consultations.</p> }
+            <ul class="dv-notes">
+              @for (c of r.previousConsultations; track c.id) {
+                <li><b>{{ c.consultationDate | date: 'dd MMM yyyy' }}</b> · {{ c.doctorName }} · {{ c.kind }} <hms-status-badge [status]="c.status === 'Finalized' ? 'Completed' : c.status" />
+                  @if (c.chiefComplaint) { <div><span class="text-muted">Complaint:</span> {{ c.chiefComplaint }}</div> }
+                  @if (c.diagnosis) { <div><span class="text-muted">Diagnosis:</span> {{ c.diagnosis }}</div> }
+                  @if (c.advice) { <div><span class="text-muted">Treatment:</span> {{ c.advice }}</div> }
+                  @if (c.medicineCount) { <div class="text-muted">{{ c.medicineCount }} medicine(s) prescribed</div> }</li>
+              }
+            </ul>
+          </section>
+        </div>
+        <div class="col-12 col-xl-6">
+          <section class="card p-3 h-100" aria-label="Reports">
+            <h2 class="h6 mb-3">Laboratory and radiology reports</h2>
+            @if (r.diagnosticOrders.length === 0) { <p class="text-muted mb-0">No reports yet.</p> }
+            @for (o of r.diagnosticOrders; track o.id) {
+              <details class="dv-report">
+                <summary><b>{{ o.testName }}</b> · {{ o.department }} · <hms-status-badge [status]="statusLabel(o.status)" [tone]="statusTone(o.status)" /> <span class="text-muted">{{ o.createdAtUtc | date: 'dd MMM yyyy' }}</span></summary>
+                @if (o.status === 'Completed') {
+                  @for (l of o.results; track $index) { <div class="small">{{ l.name }}: <b>{{ l.value }}</b> {{ l.unit }} <span class="text-muted">{{ l.range }}</span></div> }
+                  @if (o.findings) { <div class="small mt-1"><span class="text-muted">Findings:</span> {{ o.findings }}</div> }
+                  @if (o.impression) { <div class="small"><span class="text-muted">Impression:</span> {{ o.impression }}</div> }
+                } @else { <div class="small text-muted">The report is not ready yet.</div> }
+              </details>
+            }
+          </section>
+        </div>
+        <div class="col-12 col-xl-6">
+          <section class="card p-3 h-100" aria-label="Prescriptions">
+            <h2 class="h6 mb-3">Prescriptions and medications</h2>
+            @if (r.prescriptions.length === 0) { <p class="text-muted mb-0">No prescriptions.</p> }
+            @for (p of r.prescriptions; track p.id) {
+              <div class="mb-2"><b class="record-id">{{ p.prescriptionNumber }}</b> · {{ p.prescriptionDate | date: 'dd MMM yyyy' }} · {{ p.doctorName }} <hms-status-badge [status]="p.status" />
+                <ul class="dv-notes">@for (i of p.items; track $index) { <li>{{ i.medicineName }} {{ i.dose }} · {{ i.frequency }} · {{ i.duration }} · qty {{ i.quantity }}</li> }</ul></div>
+            }
+          </section>
+        </div>
+        <div class="col-12 col-xl-6">
+          <section class="card p-3 h-100" aria-label="Requested services">
+            <h2 class="h6 mb-3">Previously requested services</h2>
+            @if (r.services.length === 0) { <p class="text-muted mb-0">No services requested.</p> }
+            @else {
+              <div class="table-responsive"><table class="table table-sm nc-table mb-0">
+                <thead><tr><th>Service</th><th>Source</th><th class="text-end">Qty</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>@for (s of r.services; track $index) { <tr><td>{{ s.name }}<small class="d-block text-muted">{{ s.category }} · {{ s.at | date: 'dd MMM' }}</small></td><td>{{ s.source }}</td><td class="text-end">{{ s.quantity }}</td><td class="text-end">₹{{ s.total | number: '1.0-2' }}</td></tr> }</tbody></table></div>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  }
+}

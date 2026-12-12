@@ -1,0 +1,31 @@
+.dx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.dx-tile { background: #fff; border: 1px solid #e3e7ec; border-radius: 12px; padding: .65rem .9rem; display: grid; gap: 2px; }
+.dx-tile span { font-size: .78rem; color: #6c757d; }
+.dx-tile b { font-size: 1.5rem; font-weight: 600; }
+.dx-urgent { font-size: .7rem; padding: 1px 7px; border-radius: 999px; background: #fde8e8; color: #b42318; }
+.dx-due { color: #b54708; }
+.dx-status { display: inline-block; font-size: .78rem; padding: 3px 10px; border-radius: 999px; background: #eef1f5; color: #475467; white-space: nowrap; }
+.dx-status[data-status='AwaitingPayment'] { background: #fde8e8; color: #9b1c1c; }
+.dx-status[data-status='Ordered'] { background: #fff4e0; color: #8a5a00; }
+.dx-status[data-status='Collected'] { background: #e7f5ff; color: #0b5394; }
+.dx-status[data-status='ExternalSent'] { background: #f3e8ff; color: #6b21a8; }
+.dx-status[data-status='received'] { background: #e0f2fe; color: #075985; }
+.dx-status[data-status='Completed'] { background: #e6f6ec; color: #1a7f45; }
+.dx-status[data-status='Cancelled'] { background: #f1f1f1; color: #777; }
+.dx-lbl { display: block; font-size: .78rem; color: #6c757d; margin-bottom: 2px; }
+.dx-head { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; padding: .6rem .8rem; background: #f7f9fb; border: 1px solid #e3e7ec; border-radius: 10px; margin-bottom: .75rem; }
+.dx-grid { display: grid; grid-template-columns: 2fr 2fr .8fr 1.4fr 1fr; gap: .5rem; align-items: center; padding: .3rem .2rem; border-bottom: 1px solid #eef1f5; }
+.dx-grid-head { font-size: .75rem; font-weight: 600; color: #667085; text-transform: uppercase; letter-spacing: .03em; border-bottom: 2px solid #e3e7ec; }
+.dx-group { margin: .6rem 0 .1rem; font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: #0b5394; }
+.dx-name { font-weight: 500; }
+.dx-rowend { display: flex; gap: .4rem; align-items: center; }
+.dx-flag { font-weight: 600; font-size: .85rem; }
+.dx-flag[data-flag='Low'] { color: #1d6fd1; }
+.dx-flag[data-flag='High'] { color: #c62828; }
+.dx-flag[data-flag='Normal'] { color: #1a7f45; }
+.dx-flag[data-flag='Abnormal'] { color: #b54708; }
+@media (max-width: 760px) { .dx-grid { grid-template-columns: 1fr 1fr; } .dx-grid-head { display: none; } }
+
+.nav-pills .nav-link:not(.active) { color: #111827; font-weight: 500; }
+.nav-pills .nav-link:not(.active):hover { color: #000; background: #eef1f5; }
+

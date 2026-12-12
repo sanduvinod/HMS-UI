@@ -1,0 +1,223 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <h1 class="h2 mb-1">{{ editingId ? 'Reschedule Appointment' : 'Book Appointment' }}</h1>
+    <p class="subtitle text-muted mb-0">Choose the patient, doctor and visit details.</p>
+  </div>
+</div>
+
+@if (editingId) {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (current(); as a) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(a.patientName) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ a.patientName }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ a.token }}</span>
+        <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>{{ dateText(a.date) }} · {{ a.time }}</span>
+        <span class="meta-chip"><i class="pi pi-user" aria-hidden="true"></i>{{ a.doctorName }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box">
+      <span class="stat-title">{{ L.status }}</span>
+      <strong>{{ a.status }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+}
+
+<form [formGroup]="appointmentForm" (ngSubmit)="save()" novalidate>
+  <div class="registration-layout">
+    <div class="form-sections">
+      <section class="card form-card shadow-sm p-4 mb-4" aria-label="Appointment details">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+            <span class="section-icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Appointment Details</h2>
+              <p class="text-muted small mb-0">Confirm patient, physician and scheduled visit slot.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+
+        <div class="row g-3">
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="createPatient" formControlName="patientId" [options]="patientOptions()"
+                optionLabel="label" optionValue="value" [filter]="true" filterBy="label" [lazy]="false"
+                (onFilter)="onPatientFilter($event.filter)" [resetFilterOnHide]="false"
+                emptyFilterMessage="No patient found" styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && patientInvalid" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="createPatient">{{ L.patient }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && patientInvalid) {
+              <small class="field-error text-danger d-block mt-1">{{ L.patient }} is required.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="createDoctor" formControlName="doctorId" [options]="doctorOptions()"
+                optionLabel="label" optionValue="value" [filter]="true" filterBy="label"
+                styleClass="w-100 h-44-select" [class.ng-invalid]="submitted && doctorInvalid"
+                [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="createDoctor">{{ L.doctor }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && doctorInvalid) {
+              <small class="field-error text-danger d-block mt-1">{{ L.doctor }} is required.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="createDate" formControlName="date" dateFormat="yy-mm-dd" dataType="string"
+                [showIcon]="true" iconDisplay="input" appendTo="body" class="w-100" [fluid]="true"
+                styleClass="w-100" inputStyleClass="w-100" [class.ng-invalid]="submitted && dateInvalid"
+                [class.ng-dirty]="submitted" aria-required="true"></p-datepicker>
+              <label for="createDate">{{ L.date }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && dateInvalid) {
+              <small class="field-error text-danger d-block mt-1">{{ L.date }} is required.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="createTime" [ngModel]="timeAsDate()" [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="onTimePicked($event)" [timeOnly]="true" hourFormat="24" [showIcon]="true"
+                iconDisplay="input" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"
+                [class.ng-invalid]="submitted && (timeInvalid || timeTaken)" [class.ng-dirty]="submitted"
+                aria-required="true"></p-datepicker>
+              <label for="createTime">{{ L.time }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && timeInvalid) {
+              <small class="field-error text-danger d-block mt-1">{{ L.time }} is required.</small>
+            } @else if (timeTaken) {
+              <small class="field-error text-danger d-block mt-1">This doctor already has a visit at this time. Choose another time.</small>
+            }
+          </div>
+
+          @if (!editingId) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="createPaymentMode" formControlName="paymentMode" [options]="paymentModeOptions"
+                optionLabel="label" optionValue="value" styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && paymentModeInvalid" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="createPaymentMode">{{ L.paymentMode }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && paymentModeInvalid) {
+              <small class="field-error text-danger d-block mt-1">{{ L.paymentMode }} is required.</small>
+            }
+          </div>
+          @if (hasReference()) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <input pInputText id="createPaymentReference" class="w-100" maxlength="100" autocomplete="off" formControlName="paymentReference" />
+              <label for="createPaymentReference">Transaction Number</label>
+            </p-floatlabel>
+          </div>
+          }
+          }
+
+          @if (editingId) {
+          <div class="col-12">
+            <p-floatlabel variant="on">
+              <textarea pTextarea [autoResize]="true" id="createReason" formControlName="reason" maxlength="500" rows="3"
+                class="w-100" [class.ng-invalid]="submitted && reasonInvalid" [class.ng-dirty]="submitted"
+                aria-required="true"></textarea>
+              <label for="createReason">Reason for Rescheduling <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && reasonInvalid) {
+              <small class="field-error text-danger d-block mt-1">Reason for Rescheduling is required.</small>
+            }
+          </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <aside class="registration-side">
+      @if (editingId) {
+      <section class="card shadow-sm p-4 history-card">
+        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">History</h2>
+        </div>
+        @if (current(); as a) {
+        <ol class="timeline">
+          @for (h of a.history; track $index) {
+          <li class="timeline-item" [class.created]="h.action === 'Booked'">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div class="timeline-body">
+              <div class="timeline-head"><b>{{ h.action }}</b><span class="timeline-when">{{ h.when }}</span></div>
+              @if (h.details) { <div class="timeline-by">{{ h.details }}</div> }
+            </div>
+          </li>
+          } @empty {
+          <li class="timeline-empty">No history recorded yet.</li>
+          }
+        </ol>
+        } @else {
+        <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+        }
+      </section>
+      } @else {
+      <div class="card guidance shadow-sm p-4 mb-3">
+        <span class="guide-icon pi pi-calendar-plus fs-2 text-primary mb-2"></span>
+        <h2 class="h6 fw-bold">Booking Checklist</h2>
+        <p class="text-muted small">Confirm patient identity, doctor specialty, and visit slot before finalizing booking.</p>
+        <hr class="my-3" />
+        <h3 class="h6 fw-semibold mb-1">Time Slots</h3>
+        <p class="text-muted small mb-3">Slots are calculated automatically from the doctor's consultation hours and duration.</p>
+        <h3 class="h6 fw-semibold mb-1">Unregistered Patient?</h3>
+        <p class="text-muted small mb-3">Register new patients in the directory before creating their appointment.</p>
+        <button type="button" class="btn btn-outline-primary btn-sm w-100" (click)="goToPatientRegister()">
+          <i class="pi pi-user-plus me-1"></i> Register New Patient
+        </button>
+      </div>
+      <div class="privacy-box p-3 rounded bg-light border text-muted small d-flex align-items-center gap-2">
+        <i class="pi pi-shield fs-4 text-secondary"></i>
+        <span>Records are securely saved on the hospital server. Consultations are queued automatically.</span>
+      </div>
+      }
+    </aside>
+  </div>
+
+  <div class="save-bar save-bar--plain">
+    @if (submitted && hasErrors) {
+    <span class="save-error" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      Please fill all the mandatory fields marked with *.
+    </span>
+    }
+    <div class="save-actions ms-auto">
+      <button type="button" class="btn btn-action btn-cancel" (click)="cancel()" [disabled]="saving()">
+        <i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span>
+      </button>
+      <button type="submit" class="btn btn-action btn-save" [disabled]="saving()">
+        @if (saving()) {
+        <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+        <span>Saving...</span>
+        } @else {
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ editingId ? 'Save Reschedule' : 'Confirm Booking' }}</span>
+        }
+      </button>
+    </div>
+  </div>
+</form>

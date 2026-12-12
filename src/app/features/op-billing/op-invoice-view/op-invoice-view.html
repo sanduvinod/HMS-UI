@@ -1,0 +1,363 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">{{ mode === 'collect' ? 'Collect Payment' : mode === 'services' ? 'Add Services' : 'OP Invoice' }}</h1>
+    <p class="subtitle text-muted mb-0">{{ mode === 'collect' ? 'Record a payment against this invoice.' : mode === 'services' ? 'Add services ordered after the bill was raised.' : 'Invoice, payments received, balance and full history.' }}</p>
+  </div>
+</div>
+
+@if (error()) {
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+  <div class="d-flex align-items-center gap-2">
+    <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+    <div><strong>Invoice could not be loaded:</strong> {{ error() }}</div>
+  </div>
+  <button type="button" class="btn btn-action btn-back" (click)="back()">
+    <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span>
+  </button>
+</div>
+} @else {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (invoice(); as p) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(p.patientName) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ p.patientName }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ p.number }}</span>
+        <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>{{ when(p.date) }}</span>
+        <span class="meta-chip"><i class="pi pi-user" aria-hidden="true"></i>{{ p.doctor }}</span>
+        <span class="status status-pill" [attr.data-status]="p.status">{{ p.status }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <button type="button" class="btn btn-action btn-save align-self-center" (click)="openInvoice()" title="Open the invoice to print or save as PDF">
+      <i class="pi pi-file" aria-hidden="true"></i><span>Invoice</span>
+    </button>
+    <div class="stat-box">
+      <span class="stat-title">{{ L.total }}</span>
+      <strong>₹ {{ p.total | number:'1.2-2' }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-title">{{ L.due }}</span>
+      <strong>₹ {{ p.due | number:'1.2-2' }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+
+<div class="view-layout">
+  <div class="view-sections">
+    @if (invoice(); as p) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">{{ mode ? '02' : '01' }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon blue"><i class="pi pi-receipt" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Bill Items</h2>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Service</th><th>Category</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            @for (l of p.lines; track $index) {
+            <tr><td>{{ l.name }}</td><td>{{ l.category }}</td><td class="num">₹ {{ l.price | number:'1.2-2' }}</td><td class="num">{{ l.quantity }}</td><td class="num">₹ {{ l.total | number:'1.2-2' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="totals">
+        <div><span>Subtotal</span><b>₹ {{ p.subtotal | number:'1.2-2' }}</b></div>
+        <div><span>Discount</span><b>− ₹ {{ p.discount | number:'1.2-2' }}</b></div>
+        @if (p.authorityName) { <div class="text-muted small"><span>Authorised by</span><span>{{ p.authorityName }}@if (p.discountPercent !== null) { · {{ p.discountPercent }}% }</span></div> }
+        @if (p.reason) { <div class="text-muted small"><span>Discount reason</span><span>{{ p.reason }}</span></div> }
+        <div class="grand"><span>Total</span><span>₹ {{ p.total | number:'1.2-2' }}</span></div>
+        <div><span>Paid</span><b>₹ {{ p.paid | number:'1.2-2' }}</b></div>
+        <div class="due-row"><span>Outstanding</span><span>₹ {{ p.due | number:'1.2-2' }}</span></div>
+        @if (p.advanceHeld > 0) { <div class="text-muted small"><span>Advance held (collected at booking, beyond this bill)</span><b>₹ {{ p.advanceHeld | number:'1.2-2' }}</b>@if (canCollect) { <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="refundAdvance()">Refund</button> }</div> }
+      </div>
+    </section>
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">{{ mode ? '03' : '02' }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon teal"><i class="pi pi-wallet" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Payments Received <span class="badge bg-light text-primary border ms-1">{{ paymentCount() }}</span></h2>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Receipt</th><th>Payment Date</th><th class="num">Amount</th><th>Mode</th><th>Reference</th></tr></thead>
+          <tbody>
+            @for (r of p.receipts; track r.id) {
+            <tr><td>{{ r.receiptNumber }}</td><td>{{ dateText(r.date) }}</td><td class="num">₹ {{ r.amount | number:'1.2-2' }}</td><td>{{ r.mode }}</td><td>{{ r.reference || '—' }}</td></tr>
+            } @empty {
+            <tr><td colspan="5" class="text-center text-muted p-3">No payments received yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">{{ mode ? '04' : '03' }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon amber"><i class="pi pi-folder-open" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Earlier Bills of {{ p.patientName }} <span class="badge bg-light text-primary border ms-1">{{ otherBills().length }}</span></h2>
+        </div>
+      </div>
+      @if (patientBillsError()) {
+      <p class="small text-danger mb-0">{{ patientBillsError() }}</p>
+      } @else if (!patientBills()) {
+      <p-skeleton width="100%" height="3rem"></p-skeleton>
+      } @else {
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Invoice</th><th>Date</th><th>Doctor</th><th>Services</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Due</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (b of otherBills(); track b.apiId) {
+            <tr class="clickable" (click)="openBill(b.apiId)" tabindex="0" (keydown.enter)="openBill(b.apiId)">
+              <td><b>{{ b.number }}</b></td><td>{{ dateText(b.date) }}</td><td>{{ b.doctor }}</td>
+              <td class="small services-cell">@for (l of b.lines; track $index) { <span>{{ l.name }}@if (l.quantity > 1) { ×{{ l.quantity }} }@if (!$last) {,}</span> }</td>
+              <td class="num">₹ {{ b.total | number:'1.2-2' }}</td><td class="num">₹ {{ b.paid | number:'1.2-2' }}</td><td class="num">₹ {{ b.due | number:'1.2-2' }}</td>
+              <td><span class="status status-pill" [attr.data-status]="b.status">{{ b.status }}</span></td>
+            </tr>
+            } @empty {
+            <tr><td colspan="8" class="text-center text-muted p-3">No other bills for this patient.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+    </section>
+
+    @if (mode === 'services' && canAddServices) {
+    <section class="card form-card shadow-sm p-4 mb-4 collect-card">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">01</span>
+          <span class="section-icon teal"><i class="pi pi-plus-circle" aria-hidden="true"></i></span>
+          <div>
+            <h2 class="h5 mb-0">Add Services</h2>
+            <p class="text-muted small mb-0">For services the doctor orders after billing, such as an X-ray. The bill total and balance are updated.</p>
+          </div>
+        </div>
+      </div>
+      <div class="row g-3 align-items-start">
+        <div class="col-12 col-md-7">
+          <p-floatlabel variant="on">
+            <p-select inputId="opAddService" [options]="serviceOptions()" [ngModel]="pickedService()" (ngModelChange)="pickedService.set($event)" [ngModelOptions]="{ standalone: true }"
+              optionLabel="label" optionValue="value" [filter]="true" filterBy="label" appendTo="body" styleClass="w-100 h-44-select"
+              [emptyMessage]="catalogueLoaded() ? 'The hospital service list is empty' : 'Loading services…'" emptyFilterMessage="No services found"></p-select>
+            <label for="opAddService">Service</label>
+          </p-floatlabel>
+        </div>
+        <div class="col-6 col-md-2">
+          <p-floatlabel variant="on">
+            <input id="opAddQty" pInputText type="number" min="1" max="99" class="w-100" [ngModel]="pickedQty()" (ngModelChange)="pickedQty.set($event)" [ngModelOptions]="{ standalone: true }" />
+            <label for="opAddQty">Quantity</label>
+          </p-floatlabel>
+        </div>
+        <div class="col-6 col-md-3">
+          <button type="button" class="btn btn-action btn-cancel w-100" (click)="queueService()" [disabled]="!pickedService()"><i class="pi pi-plus" aria-hidden="true"></i><span>Add to list</span></button>
+        </div>
+      </div>
+      @if (canCreateService) {
+      <div class="mt-3">
+        <button type="button" class="btn btn-secondary h-44-btn px-3" (click)="showNewService.set(!showNewService())">Service not in the list? Create it</button>
+      </div>
+      @if (showNewService()) {
+      <div class="new-service mt-3 p-3 border rounded-3" [formGroup]="newServiceForm">
+        <p class="text-muted small mb-3">Saves the service to the hospital's service list and adds it to the list below.</p>
+        <div class="row g-3">
+          <div class="col-12 col-xl-4">
+            <p-floatlabel variant="on">
+              <input id="opNewSvcName" pInputText formControlName="name" maxlength="120" class="w-100" [class.ng-invalid]="newServiceSubmitted && newServiceForm.controls.name.invalid" [class.ng-dirty]="newServiceSubmitted" />
+              <label for="opNewSvcName">Service Name <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-sm-4 col-xl-3">
+            <app-pick-or-add inputId="opNewSvcCat" label="Category" noun="category" [options]="config.categories" formControlName="category"
+              [invalid]="newServiceSubmitted && newServiceForm.controls.category.invalid" />
+          </div>
+          <div class="col-6 col-sm-4 col-xl-3">
+            <p-floatlabel variant="on">
+              <input id="opNewSvcPrice" pInputText type="number" min="0" step="0.01" formControlName="price" class="w-100" [class.ng-invalid]="newServiceSubmitted && newServiceForm.controls.price.invalid" [class.ng-dirty]="newServiceSubmitted" />
+              <label for="opNewSvcPrice">Amount (₹) <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <p-floatlabel variant="on">
+              <input id="opNewSvcQty" pInputText type="number" min="1" max="99" formControlName="quantity" class="w-100" [class.ng-invalid]="newServiceSubmitted && newServiceForm.controls.quantity.invalid" [class.ng-dirty]="newServiceSubmitted" />
+              <label for="opNewSvcQty">Quantity</label>
+            </p-floatlabel>
+          </div>
+        </div>
+        @if (newServiceSubmitted && newServiceForm.invalid) { <small class="field-error text-danger d-block mt-2">Fill the service name, category, amount and quantity.</small> }
+        @if (newServiceError(); as m) { <small class="field-error text-danger d-block mt-2">{{ m }}</small> }
+        <div class="d-flex justify-content-end gap-2 mt-3">
+          <button type="button" class="btn btn-action btn-cancel" (click)="showNewService.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+          <button type="button" class="btn btn-action btn-save" (click)="createNewService()"><i class="pi pi-check" aria-hidden="true"></i><span>Add</span></button>
+        </div>
+      </div>
+      }
+      }
+      @if (queued().length) {
+      <div class="table-scroll mt-3">
+        <table class="sheet-table">
+          <thead><tr><th>Service</th><th class="num d-none d-sm-table-cell">Rate</th><th class="num">Qty</th><th class="num">Amount</th><th></th></tr></thead>
+          <tbody>
+            @for (q of queued(); track q.id) {
+            <tr><td>{{ q.name }}</td><td class="num d-none d-sm-table-cell">₹ {{ q.price | number:'1.2-2' }}</td><td class="num">{{ q.quantity }}</td><td class="num">₹ {{ q.price * q.quantity | number:'1.2-2' }}</td>
+              <td class="num"><button type="button" class="btn btn-sm btn-light border text-danger" (click)="unqueue(q.id)" [attr.aria-label]="'Remove ' + q.name"><i class="pi pi-times"></i></button></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-end mt-3 queue-save">
+        <button type="button" class="btn btn-action btn-save" (click)="addQueued()" [disabled]="saving()">
+          <i class="pi pi-check" aria-hidden="true"></i><span>Add {{ queued().length }} service{{ queued().length > 1 ? 's' : '' }} to bill</span>
+        </button>
+      </div>
+      }
+    </section>
+    }
+
+    @if (mode === 'collect' && p.due > 0 && canCollect) {
+    <section class="card form-card shadow-sm p-4 mb-4 collect-card">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">01</span>
+          <span class="section-icon"><i class="pi pi-indian-rupee" aria-hidden="true"></i></span>
+          <div>
+            <h2 class="h5 mb-0">Collect Payment</h2>
+            <p class="text-muted small mb-0">Balance to collect: ₹ {{ p.due | number:'1.2-2' }}. Enter only the transaction reference, never card or bank numbers.</p>
+          </div>
+        </div>
+        <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+      </div>
+      <form [formGroup]="payForm" (ngSubmit)="collect()" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="opPayDate" formControlName="date" dateFormat="yy-mm-dd" dataType="string"
+                [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100"
+                [class.ng-invalid]="err('date')" [class.ng-dirty]="submitted" aria-required="true"></p-datepicker>
+              <label for="opPayDate">{{ L.payDate }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('date'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <input id="opPayAmount" pInputText class="w-100" type="number" min="0.01" step="0.01" [max]="p.due" formControlName="amount"
+                [class.ng-invalid]="err('amount')" [class.ng-dirty]="submitted" aria-required="true" />
+              <label for="opPayAmount">{{ L.payAmount }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('amount'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <p-select inputId="opPayMode" formControlName="mode" [options]="modes" appendTo="body" styleClass="w-100 h-44-select"
+                [class.ng-invalid]="err('mode')" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="opPayMode">{{ L.payMode }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('mode'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <input id="opPayRef" pInputText class="w-100" maxlength="100" formControlName="reference"
+                [class.ng-invalid]="err('reference')" [class.ng-dirty]="submitted" />
+              <label for="opPayRef">{{ L.payReference }} @if (payForm.controls.mode.value && payForm.controls.mode.value !== 'Cash') { <span class="text-danger">*</span> }</label>
+            </p-floatlabel>
+            @if (err('reference'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-3">
+          @if (submitted && hasPayErrors) {
+          <span class="save-error me-auto" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>Please fill all the mandatory fields marked with *.</span>
+          }
+          <button type="button" class="btn btn-action btn-cancel" (click)="collectAll()" [disabled]="saving()">
+            <i class="pi pi-wallet" aria-hidden="true"></i><span>Pay Full ₹ {{ p.due | number:'1.2-2' }}</span>
+          </button>
+          <button type="submit" class="btn btn-action btn-save" [disabled]="saving()">
+            @if (saving()) {
+            <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+            <span>Saving...</span>
+            } @else {
+            <i class="pi pi-check" aria-hidden="true"></i><span>Record Payment</span>
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+    }
+    } @else {
+    <section class="card form-card shadow-sm p-4 mb-4"><p-skeleton width="100%" height="8rem"></p-skeleton></section>
+    }
+  </div>
+
+  <aside class="view-side">
+    <section class="card shadow-sm p-4 history-card">
+      <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">History</h2>
+      </div>
+
+      @if (historyError()) {
+      <p class="small text-danger mb-0">{{ historyError() }}</p>
+      } @else if (historyLoading() || !history()) {
+      @for (r of skeletonRows; track r) {
+      <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+      }
+      } @else {
+      <ol class="timeline">
+        @for (e of history()!.entries; track $index) {
+        <li class="timeline-item" [class.created]="e.action === 'Invoice raised'">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="timeline-body">
+            <div class="timeline-head"><b>{{ e.action }}</b><span class="timeline-when">{{ when(e.atUtc) }}</span></div>
+            <div class="timeline-by">by {{ e.by }}</div>
+            @for (c of e.changes; track $index) {
+            <div class="timeline-change">
+              <span class="change-field">{{ c.field }}</span>
+              <span class="change-from">{{ c.from }}</span>
+              <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              <span class="change-to">{{ c.to }}</span>
+            </div>
+            }
+          </div>
+        </li>
+        } @empty {
+        <li class="timeline-empty">Raised on {{ when(history()!.registeredAtUtc) }}. No payments recorded in the history yet.</li>
+        }
+      </ol>
+      }
+    </section>
+  </aside>
+</div>
+}
+
+<div class="save-bar save-bar--plain">
+  <div class="save-actions ms-auto">
+    <button type="button" class="btn btn-action btn-back" (click)="back()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span>
+    </button>
+    @if (invoice()) {
+    <button type="button" class="btn btn-action btn-save" (click)="openInvoice()" title="Open the invoice to print or save as PDF">
+      <i class="pi pi-file" aria-hidden="true"></i><span>Invoice</span>
+    </button>
+    }
+  </div>
+</div>

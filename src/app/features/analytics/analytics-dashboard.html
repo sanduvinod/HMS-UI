@@ -1,0 +1,197 @@
+<hms-page-header title="Dashboard" [subtitle]="todayLabel() + (updatedAt() ? ' · updated ' + updatedAt() : '')" [crumbs]="[{ label: 'Overview' }]">
+  <div class="an-filters" role="group" aria-label="Date range">
+    <div class="an-presets">@for (p of presets; track p.id) {<button type="button" [class.chosen]="preset() === p.id" [attr.aria-pressed]="preset() === p.id" (click)="choose(p.id)">{{ p.label }}</button>}</div>
+    <div class="an-dates">
+    <p-datepicker [ngModel]="from()" (ngModelChange)="from.set($event); datesChanged()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" appendTo="body" styleClass="h-44" inputStyleClass="h-44" ariaLabel="From date" />
+    <span aria-hidden="true">–</span>
+    <p-datepicker [ngModel]="to()" (ngModelChange)="to.set($event); datesChanged()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" appendTo="body" styleClass="h-44" inputStyleClass="h-44" ariaLabel="To date" />
+    </div>
+    <a routerLink="/dashboard/modules" class="an-link">Module summary <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+</hms-page-header>
+
+<div class="an-toolbar" role="group" aria-label="Filters and export">
+  <p-select [options]="doctorOptions()" [ngModel]="doctorId()" (ngModelChange)="doctorId.set($event); filterChanged()" placeholder="All doctors" [showClear]="true" [filter]="true" filterBy="label" appendTo="body" styleClass="an-select" ariaLabel="Filter by doctor" />
+  <p-select [options]="departmentOptions()" [ngModel]="department()" (ngModelChange)="department.set($event); filterChanged()" placeholder="All departments" [showClear]="true" appendTo="body" styleClass="an-select" ariaLabel="Filter by department" />
+  <p-select [options]="modeOptions" [ngModel]="paymentMode()" (ngModelChange)="paymentMode.set($event); filterChanged()" placeholder="All payment modes" [showClear]="true" appendTo="body" styleClass="an-select" ariaLabel="Filter by payment mode" />
+  @if (filtered()) {<button type="button" class="an-clear" (click)="clearFilters()"><i class="pi pi-filter-slash" aria-hidden="true"></i> Clear filters</button>}
+  <button type="button" class="an-clear" (click)="refresh()" aria-label="Refresh data"><i class="pi pi-refresh" aria-hidden="true"></i> Refresh</button>
+  <button type="button" class="an-export" (click)="exportInsights()" [disabled]="!data() && !insights()"><i class="pi pi-download" aria-hidden="true"></i> Export CSV</button>
+</div>
+
+@if (rangeError()) {<p class="an-note warn" role="alert">{{ rangeError() }}</p>}
+
+@if (error()) {
+  <hms-state-block kind="error" [message]="error()" (retry)="load()" />
+} @else if (loading() && !data()) {
+  <section class="an-tiles" aria-busy="true" aria-label="Loading">@for (i of [1, 2, 3, 4]; track i) {<div class="an-panel"><p-skeleton width="55%" height="1rem" styleClass="mb-2" /><p-skeleton width="40%" height="2rem" /></div>}</section>
+  <section class="an-grid"><div class="an-panel"><p-skeleton height="14rem" /></div><div class="an-panel"><p-skeleton height="14rem" /></div></section>
+} @else if (data(); as d) {
+  @if (nothingAllowed()) {
+    <hms-state-block message="No dashboard figures are available yet. They appear as the platform administrator releases modules to your hospital and your role is given access to them." />
+  }
+  <div class="an-refresh" [class.busy]="loading() || liveLoading()" aria-live="polite">{{ loading() || liveLoading() ? 'Updating…' : 'Time zone ' + d.timeZone }}</div>
+  @if (liveError()) {<p class="an-note warn" role="alert">Today's figures could not be loaded{{ live() ? ' (showing the last loaded values)' : '' }}: {{ liveError() }} <button type="button" class="an-clear" (click)="loadLive()">Retry</button></p>}
+
+  <section class="an-four" aria-label="Key figures">
+    @if (live()?.appointments; as ap) {
+      <a class="an-tile an-card t-violet" [routerLink]="url('appointments')">
+        <span>Appointments today</span><strong>{{ ap.todayTotal }}</strong>
+        <ul class="an-kv">
+          @for (s of ap.todayByStatus; track s.label) {<li><em>{{ s.label }}</em><b>{{ s.count }}</b></li>}
+          @if (!ap.todayByStatus.length) {<li><em>None booked today</em></li>}
+          @if (d.appointments; as a) {<li class="sep"><em>In selected range</em><b>{{ a.total }}</b></li>}
+        </ul>
+      </a>
+    }
+    @if (live(); as lv) {
+     @if (lv.totalPatients !== null) {
+      <a class="an-tile an-card t-blue" [routerLink]="url('directory')">
+        <span>Patients</span><strong>{{ lv.totalPatients.toLocaleString('en-IN') }}</strong>
+        <ul class="an-kv">
+          @if (d.patients; as p) {<li><em>New in selected range</em><b>{{ p.newInRange }}</b></li>}
+          @if (lv.admissions; as ad) {<li><em>Admitted now (IP)</em><b>{{ ad.active }}</b></li>}
+        </ul>
+      </a>
+    }}
+    @if (d.revenue; as r) {
+      <a class="an-tile an-card t-green" [routerLink]="url('billing')">
+        <span>Revenue collected</span><strong>{{ money(r.totalCollected) }}</strong>
+        <ul class="an-kv">
+          <li><em>OP revenue</em><b>{{ money(opRev()) }}</b></li>
+          <li><em>IP revenue</em><b>{{ money(ipRev()) }}</b></li>
+          @if (r.totalCollected - opRev() - ipRev() > 0) {<li><em>Pharmacy and other</em><b>{{ money(r.totalCollected - opRev() - ipRev()) }}</b></li>}
+        </ul>
+      </a>
+    }
+    @if (live()?.beds; as bd) {
+      <a class="an-tile an-card t-amber" [routerLink]="url('inpatient')">
+        <span>Total beds</span><strong>{{ bd.total }}</strong>
+        <div class="an-meter" aria-hidden="true"><i [style.width.%]="bd.occupancyPercent"></i></div>
+        <ul class="an-kv">
+          <li><em>Empty</em><b>{{ bedAvailable() }}</b></li>
+          <li><em>Full</em><b>{{ bedOccupied() }}</b></li>
+          @if (bd.total - bedAvailable() - bedOccupied() > 0) {<li><em>Cleaning / out of service</em><b>{{ bd.total - bedAvailable() - bedOccupied() }}</b></li>}
+          <li class="sep"><em>ICU</em><b>{{ bd.icu.total ? bd.icu.available + ' empty · ' + bd.icu.occupied + ' full' : 'none set up' }}</b></li>
+          <li><em>Normal wards</em><b>{{ bd.general.available }} empty · {{ bd.general.occupied }} full</b></li>
+        </ul>
+      </a>
+    }
+  </section>
+
+  <section class="an-four" aria-label="Billing today">
+    @if (live(); as lv) {
+      @if (lv.opBilling; as ob) {
+        <a class="an-tile an-card t-green" [routerLink]="url('billing')">
+          <span>OP billing</span><strong>{{ money(ob.collectedToday) }}</strong>
+          <ul class="an-kv"><li><em>Collected today</em><b>{{ ob.receipts }} receipt(s)</b></li></ul>
+        </a>
+      }
+      @if (lv.ipBilling; as ib) {
+        <a class="an-tile an-card t-teal" [routerLink]="url('inpatient-billing')">
+          <span>IP billing</span><strong>{{ money(ib.collectedToday) }}</strong>
+          <ul class="an-kv"><li><em>Collected today</em><b>{{ ib.receipts }} receipt(s)</b></li></ul>
+        </a>
+      }
+    }
+  </section>
+
+  <h2 class="an-section">Trends <small>{{ from() }} to {{ to() }}</small></h2>
+  @if (doctorId() || department() || paymentMode()) {<p class="an-hint-line an-note-filter">Doctor, department and payment-mode filters do not narrow the trend charts.</p>}
+  <section class="an-grid" aria-label="Charts">
+    @if (d.revenue) {
+      <article class="an-panel lead">
+        <h2>Revenue collected <small>{{ money(d.revenue.totalCollected) }}</small></h2>
+        @if (!revenueEmpty()) {
+          <hms-bar-chart title="Revenue collected" [labels]="revLabels()" [series]="revSeries()" [stacked]="true" [format]="compact" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No payments collected in these dates.</p>
+        }
+      </article>
+      <article class="an-panel side">
+        <h2>Payment modes</h2>
+        @if (modeSlices().length) {
+          <hms-donut-chart title="Collections by payment mode" [slices]="modeSlices()" [format]="compact" [centre]="compact(d.revenue.totalCollected)" centreLabel="collected" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No payments collected in these dates.</p>
+        }
+      </article>
+    }
+    @if (d.ipOpTrend) {
+      <article class="an-panel lead">
+        <h2>Patient visits</h2>
+        @if (d.ipOpTrend.length) {
+          <hms-bar-chart title="Outpatient visits, admissions and discharges" [labels]="ipOpLabels()" [series]="ipOpSeries()" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No visits or admissions in these dates.</p>
+        }
+      </article>
+    }
+    @if (d.appointments; as a) {
+      <article class="an-panel side">
+        <h2>Appointment status</h2>
+        @if (a.total) {
+          <hms-donut-chart title="Appointments by status" [slices]="statusSlices()" [centre]="a.total + ''" centreLabel="booked" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No appointments in these dates.</p>
+        }
+      </article>
+    }
+    @if (d.patients; as p) {
+      <article class="an-panel">
+        <h2>New patients <small>{{ p.newInRange }}</small></h2>
+        @if (p.newInRange) {
+          <hms-bar-chart title="New patients" [labels]="regLabels()" [series]="regSeries()" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No registrations in these dates.</p>
+        }
+      </article>
+    }
+    @if (d.appointments) {
+      <article class="an-panel">
+        <h2>Appointments by department</h2>
+        @if (specialityRows().length) {
+          <hms-rank-bars title="Appointments by department" [rows]="specialityRows()" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No appointments in these dates.</p>
+        }
+      </article>
+      <article class="an-panel">
+        <h2>Busiest doctors</h2>
+        @if (doctorRows().length) {
+          <hms-rank-bars title="Appointments by doctor" [rows]="doctorRows()" color="var(--chart-5)" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No appointments in these dates.</p>
+        }
+      </article>
+    }
+    @if (d.beds) {
+      <article class="an-panel">
+        <h2>Occupied beds by ward</h2>
+        @if (wardRows().length) {
+          <hms-rank-bars title="Occupied beds by ward" [rows]="wardRows()" color="var(--chart-3)" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No beds set up yet.</p>
+        }
+      </article>
+    }
+    @if (insights()?.financial) {
+      <article class="an-panel">
+        <h2>Top services</h2>
+        @if (serviceRows().length) {
+          <hms-rank-bars title="Top services by revenue" [rows]="serviceRows()" [format]="compact" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>Nothing billed in these dates.</p>
+        }
+      </article>
+      <article class="an-panel">
+        <h2>Unpaid bills by age <small>{{ money(ageingTotal()) }}</small></h2>
+        @if (ageingTotal()) {
+          <hms-rank-bars title="Unpaid amount by age of bill" [rows]="ageingRows()" [format]="compact" color="var(--chart-4)" />
+        } @else {
+          <p class="an-empty-text"><i class="pi pi-chart-bar" aria-hidden="true"></i>No unpaid bills.</p>
+        }
+      </article>
+    }
+  </section>
+}

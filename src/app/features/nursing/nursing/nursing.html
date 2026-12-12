@@ -1,0 +1,373 @@
+<hms-page-header title="Nursing Workspace" subtitle="Observations, care tasks and handovers in one patient view." icon="pi-heart">
+  <button type="button" class="btn btn-secondary h-44-btn d-inline-flex align-items-center gap-1" (click)="manageNurses()">
+    <i class="pi pi-users"></i>
+    <span>Manage Nurses</span>
+  </button>
+</hms-page-header>
+<p class="text-muted small mb-3">Create nurses in Employees with job role Nurse and status Active. They appear here automatically.</p>
+
+<app-floor-duty />
+
+<section class="card form-card shadow-sm p-4 mb-4" [formGroup]="selectorForm">
+  <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+    <div class="d-flex align-items-center gap-3">
+      <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+      <div>
+        <h2 class="h5 mb-0">Admission &amp; Recording Nurse</h2>
+        <p class="text-muted small mb-0">Select an active inpatient admission and the nurse recording observations.</p>
+      </div>
+    </div>
+    <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 col-md-4">
+      <div class="search-input-box position-relative w-100">
+        <p-iconfield class="w-100">
+          <p-inputicon class="pi pi-search" aria-hidden="true"></p-inputicon>
+          <input pInputText formControlName="patientSearch" placeholder="Find patient / bed..." aria-label="Find patient or bed" class="w-100 h-44 pe-5">
+        </p-iconfield>
+        @if (patientSearch) {
+          <button type="button" class="clear-search-btn position-absolute border-0 bg-transparent text-muted" aria-label="Clear search" (click)="patientSearch=''"><i class="pi pi-times" aria-hidden="true"></i></button>
+        }
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="nurAdmission"
+          [options]="admissionOptions"
+          formControlName="admissionId"
+          (onChange)="select()"
+          optionLabel="patient.name"
+          optionValue="id"
+          [filter]="admissionOptions.length > 5"
+          filterBy="patient.name,bedId,id"
+          [showClear]="true"
+          appendTo="body"
+          styleClass="w-100 h-44-select"
+        >
+          <ng-template #item let-a>{{ a.patient.name }} · {{ a.bedId }} · {{ a.status }}</ng-template>
+        </p-select>
+        <label for="nurAdmission">Patient / admission <span class="text-danger">*</span></label>
+      </p-floatlabel>
+    </div>
+    <div class="col-12 col-md-4">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="nurNurse"
+          [options]="nurses"
+          formControlName="nurse"
+          optionLabel="name"
+          optionValue="id"
+          [filter]="nurses.length > 5"
+          filterBy="name,id"
+          [showClear]="true"
+          appendTo="body"
+          styleClass="w-100 h-44-select"
+        >
+          <ng-template #item let-n>{{ n.name }} · {{ n.id }}</ng-template>
+        </p-select>
+        <label for="nurNurse">Recording nurse <span class="text-danger">*</span></label>
+      </p-floatlabel>
+    </div>
+  </div>
+  @if (admission; as a) {
+    <div class="patient-ribbon nursing-ribbon mt-3 p-3 bg-light rounded border d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <b class="d-block">{{a.patient.name}}</b>
+        <span class="text-muted small">{{a.id}} · Bed {{a.bedId}} · {{a.status}} · Nurse: {{assignedNurses[a.id]||'Unassigned'}}</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm h-44-btn px-3" [disabled]="!editable" (click)="assign()">Assign nurse</button>
+    </div>
+  }
+</section>
+
+@if (error) { <div class="alert alert-danger mb-4" role="alert">{{error}}</div> }
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+@if (admission) {
+
+  <div class="summary-grid mb-4">
+    <div class="summary-card">
+      <div class="summary-icon sand"><i class="pi pi-check-square" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Pending Care Tasks</span>
+        <strong>{{pendingTasks.length}} <small>Open Tasks</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon blue"><i class="pi pi-book" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Nursing Entries</span>
+        <strong>{{records.length}} <small>Charted</small></strong>
+      </div>
+    </div>
+    <div class="summary-card tip">
+      <div class="summary-icon teal"><i class="pi pi-users" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Active Nurses</span>
+        <strong>{{nurses.length}} <small>On Roster</small></strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="nursing-tabs mb-4 d-flex flex-wrap gap-2">
+    @for (t of ['Vitals','Notes','Care tasks','Medication','Intake / output','Handover','Pharmacy indent']; track t) {
+      <button type="button" class="btn h-44-btn" [class.btn-primary]="tab===t" [class.btn-outline-secondary]="tab!==t" (click)="tab=t;error=''">{{t}}</button>
+    }
+  </div>
+
+  @if (!editable) {
+    <div class="alert alert-secondary mb-3">Discharged admission · records are read-only.</div>
+  }
+
+  <section class="card form-card shadow-sm p-4 mb-4">
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="step-badge">02</span>
+        <span class="section-icon blue"><i class="pi pi-file" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">{{tab}}</h2>
+          <p class="text-muted small mb-0">Recorded under {{recordingNurse?.name || 'selected nurse'}} for {{admission.patient.name}}.</p>
+        </div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+
+    <fieldset [disabled]="!editable" class="nursing-fieldset border-0 p-0 m-0">
+      @if (tab === 'Pharmacy indent') {
+        <app-indents [sender]="true" department="Pharmacy" [admission]="admission" [nurse]="recordingNurse?.name||''" [options]="medicineOptions"></app-indents>
+      }
+      @if (tab === 'Vitals') {
+        <form [formGroup]="vitalsForm" (ngSubmit)="saveVitals()" novalidate>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vTemp" pInputText type="number" step="0.1" formControlName="temperature" class="w-100"><label for="vTemp">Temperature (°C)</label></p-floatlabel></div>
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vPulse" pInputText type="number" formControlName="pulse" class="w-100"><label for="vPulse">Pulse (/min)</label></p-floatlabel></div>
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vResp" pInputText type="number" formControlName="respiration" class="w-100"><label for="vResp">Respiration (/min)</label></p-floatlabel></div>
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vSys" pInputText type="number" formControlName="systolic" class="w-100"><label for="vSys">Systolic (mmHg)</label></p-floatlabel></div>
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vDia" pInputText type="number" formControlName="diastolic" class="w-100"><label for="vDia">Diastolic (mmHg)</label></p-floatlabel></div>
+            <div class="col-12 col-md-2"><p-floatlabel variant="on"><input id="vSpo2" pInputText type="number" max="100" formControlName="spo2" class="w-100"><label for="vSpo2">SpO₂ (%)</label></p-floatlabel></div>
+          </div>
+          <p class="text-muted small mb-3">Observation entry only; no clinical interpretation or automatic alerts.</p>
+          <button type="submit" class="btn btn-primary h-44-btn px-4">Record observations</button>
+        </form>
+      }
+      @if (tab === 'Notes' || tab === 'Handover') {
+        <form [formGroup]="noteForm" (ngSubmit)="saveNote()" novalidate>
+          @if (tab === 'Handover') {
+            <div class="mb-3">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="nurHandoverTo"
+                  [options]="handoverNurses"
+                  formControlName="handoverTo"
+                  optionLabel="name"
+                  optionValue="id"
+                  [filter]="handoverNurses.length > 5"
+                  [showClear]="true"
+                  appendTo="body"
+                  styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="noteSubmitted && tab==='Handover' && !handoverTo"
+                  [class.ng-dirty]="noteSubmitted"
+                ></p-select>
+                <label for="nurHandoverTo">Receiving nurse <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (noteSubmitted && tab === 'Handover' && !handoverTo) {
+                <small class="field-error text-danger d-block mt-1">Select a receiving nurse.</small>
+              }
+            </div>
+          }
+          <div class="mb-3">
+            <p-floatlabel variant="on">
+              <textarea
+                id="nurNote"
+                pTextarea
+                formControlName="note"
+                maxlength="4000"
+                rows="5"
+                class="w-100"
+                [class.ng-invalid]="noteSubmitted && noteForm.controls.note.invalid"
+                [class.ng-dirty]="noteSubmitted"
+              ></textarea>
+              <label for="nurNote">{{tab==='Handover' ? 'Handover details / pending care' : 'Nursing note'}} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (noteSubmitted && noteForm.controls.note.invalid) {
+              <small class="field-error text-danger d-block mt-1">Enter a note or handover description.</small>
+            }
+          </div>
+          <button type="submit" class="btn btn-primary h-44-btn px-4">Record {{tab==='Handover' ? 'handover' : 'note'}}</button>
+        </form>
+      }
+      @if (tab === 'Care tasks') {
+        <form [formGroup]="taskForm" (ngSubmit)="addTask()" class="mb-4 pb-3 border-bottom" novalidate>
+          <div class="row g-3 mb-3 align-items-end">
+            <div class="col-12 col-md-3">
+              <p-floatlabel variant="on">
+                <input id="nurTaskName" pInputText formControlName="taskName" maxlength="200" class="w-100"
+                  [class.ng-invalid]="taskSubmitted && taskForm.controls.taskName.invalid" [class.ng-dirty]="taskSubmitted">
+                <label for="nurTaskName">Care task <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-3">
+              <p-floatlabel variant="on">
+                <p-select inputId="nurTaskAssign" [options]="nurses" formControlName="taskAssignee" optionLabel="name" optionValue="id" [filter]="nurses.length > 5" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="taskSubmitted && taskForm.controls.taskAssignee.invalid" [class.ng-dirty]="taskSubmitted"></p-select>
+                <label for="nurTaskAssign">Assign to <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-3">
+              <p-floatlabel variant="on">
+                <p-select inputId="nurTaskPrio" [options]="['Routine','Urgent']" formControlName="taskPriority" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+                <label for="nurTaskPrio">Priority</label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-3">
+              <p-floatlabel variant="on">
+                <p-datepicker
+                  inputId="nurTaskDue"
+                  formControlName="taskDue"
+                  dateFormat="yy-mm-dd"
+                  [showTime]="true"
+                  hourFormat="24"
+                  dataType="string"
+                  [showIcon]="true"
+                  iconDisplay="input"
+                  [fluid]="true"
+                  appendTo="body"
+                  styleClass="w-100"
+                  inputStyleClass="w-100"
+                />
+                <label for="nurTaskDue">Due date / time</label>
+              </p-floatlabel>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary h-44-btn px-4">Add task</button>
+        </form>
+
+        <hms-filter-bar [search]="taskSearch" placeholder="Search care tasks..." searchLabel="Search care tasks" [hasFilters]="!(!taskSearch)" [busy]="false" [actions]="['reset', 'export']"
+    (searchChange)="taskSearch = $event" (reset)="resetTaskFilters()" (exportCsv)="exportTasksCsv()">
+  </hms-filter-bar>
+
+        <div class="card p-0 overflow-hidden border">
+          <hms-data-table [columns]="taskColumns" [rows]="filteredTasks" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" noun="tasks" label="Care tasks table"
+            [emptyMessage]="taskSearch ? 'No care tasks match this search.' : 'No care tasks for this admission.'">
+            <ng-template hmsCell="name" let-t><b>{{ t.name }}</b> <small class="text-muted">{{ t.id }}</small></ng-template>
+            <ng-template hmsCell="assignee" let-t>{{ t.assignee }}</ng-template>
+            <ng-template hmsCell="priority" let-t><span class="badge" [class.bg-danger-subtle]="t.priority==='Urgent'" [class.text-danger]="t.priority==='Urgent'" [class.bg-light]="t.priority!=='Urgent'" [class.text-dark]="t.priority!=='Urgent'">{{ t.priority }}</span></ng-template>
+            <ng-template hmsCell="due" let-t>{{ t.due ? t.due.replace('T',' ') : '—' }}@if (overdue(t)) { <span class="badge bg-danger ms-1">Overdue</span> }</ng-template>
+            <ng-template hmsCell="status" let-t><span class="status" [attr.data-status]="t.done ? 'Completed' : 'Pending'">{{ t.done ? 'Completed' : 'Pending' }}</span></ng-template>
+            <ng-template hmsCell="actions" let-t>
+              <div class="pt-btn-group">
+                <button type="button" class="pt-btn edit" [disabled]="t.done" (click)="completeTask(t)" [attr.aria-label]="(t.done ? 'Completed ' : 'Complete ') + t.name"><i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">{{ t.done ? 'Completed' : 'Complete' }}</span></button>
+              </div>
+            </ng-template>
+          </hms-data-table>
+        </div>
+      }
+      @if (tab === 'Intake / output') {
+        <form [formGroup]="ioForm" (ngSubmit)="saveIO()" novalidate>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4"><p-floatlabel variant="on"><input id="nurIntake" pInputText type="number" min="0" formControlName="intake" class="w-100"><label for="nurIntake">Intake (ml)</label></p-floatlabel></div>
+            <div class="col-12 col-md-4"><p-floatlabel variant="on"><input id="nurOutput" pInputText type="number" min="0" formControlName="output" class="w-100"><label for="nurOutput">Output (ml)</label></p-floatlabel></div>
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <input id="nurIoDesc" pInputText formControlName="ioReason" maxlength="300" class="w-100"
+                  [class.ng-invalid]="ioSubmitted && ioForm.controls.ioReason.invalid" [class.ng-dirty]="ioSubmitted">
+                <label for="nurIoDesc">Description / period <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary h-44-btn px-4">Record volumes</button>
+        </form>
+      }
+      @if (tab === 'Medication') {
+        <p class="text-muted small mb-3">Medicines listed come from pharmacy stock. This is an administration record, not a verified inpatient medication order or dose schedule.</p>
+        <form [formGroup]="medForm" (ngSubmit)="recordMedicine()" novalidate>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="nurMedSelect"
+                  [options]="medicines"
+                  formControlName="medicineKey"
+                  optionLabel="label"
+                  optionValue="key"
+                  [filter]="medicines.length > 5"
+                  filterBy="label,record"
+                  [showClear]="true"
+                  appendTo="body"
+                  styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="medSubmitted && medForm.controls.medicineKey.invalid"
+                  [class.ng-dirty]="medSubmitted"
+                >
+                  <ng-template #item let-m>{{ m.label }} · {{ m.record }}</ng-template>
+                </p-select>
+                <label for="nurMedSelect">Medicine / source record <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="nurMedStatus"
+                  [options]="['Given','Held','Refused']"
+                  formControlName="medStatus"
+                  appendTo="body"
+                  styleClass="w-100 h-44-select"
+                ></p-select>
+                <label for="nurMedStatus">Status <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12">
+              <p-floatlabel variant="on">
+                <textarea id="nurMedNote" pTextarea formControlName="medNote" maxlength="500" rows="3" class="w-100"
+                  [class.ng-invalid]="medSubmitted && medForm.controls.medNote.invalid" [class.ng-dirty]="medSubmitted"></textarea>
+                <label for="nurMedNote">Dose occurrence, time and reason <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary h-44-btn px-4">Record administration status</button>
+        </form>
+      }
+    </fieldset>
+  </section>
+
+  <section class="card directory shadow-sm p-4 mb-4">
+    <div class="card-title d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+      <div>
+        <h2 class="h5 mb-0">Nursing Record <span class="count-pill badge bg-light text-primary border ms-2">{{filteredRecords.length}}</span></h2>
+        <p class="text-muted small mb-0 mt-1">Chronological chart entries for this admission.</p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      </div>
+    </div>
+
+    <hms-filter-bar [search]="recordSearch" placeholder="Search notes, vitals, nurse or entry ID..." searchLabel="Search nursing records" [hasFilters]="!(!recordSearch && !recordKindFilter)" [busy]="loading" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="recordSearch = $event" (reset)="resetRecordFilters()" (refresh)="refreshList()" (exportCsv)="exportRecordsCsv()">
+    <div class="col-12 col-sm-5 col-lg-3">
+        <p-floatlabel variant="on">
+          <p-select inputId="nurRecKindFilter" [options]="recordKinds" [ngModel]="recordKindFilter || null" (ngModelChange)="recordKindFilter = $event || ''" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+          <label for="nurRecKindFilter">Entry Type</label>
+        </p-floatlabel>
+      </div>
+  </hms-filter-bar>
+
+    <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading">
+      <hms-data-table [columns]="recordColumns" [rows]="filteredRecords" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" [loading]="loading" noun="entries" label="Nursing record table"
+        [emptyMessage]="recordSearch || recordKindFilter ? 'No entries match these filters.' : 'No entries for this admission yet.'">
+        <ng-template hmsCell="kind" let-e><b>{{ e.kind }}</b> <small class="text-muted font-monospace">{{ e.id }}</small></ng-template>
+        <ng-template hmsCell="text" let-e>{{ e.text }}</ng-template>
+        <ng-template hmsCell="nurse" let-e><span class="badge bg-secondary-subtle text-secondary">{{ e.nurse }}</span></ng-template>
+        <ng-template hmsCell="at" let-e><span class="text-muted">{{ e.at }}</span></ng-template>
+      </hms-data-table>
+    </div>
+  </section>
+} @else {
+  <section class="card shadow-sm p-5 text-center">
+    <i class="pi pi-user-plus fs-1 text-muted mb-3 d-block"></i>
+    <h3 class="h5">Select an admission</h3>
+    <p class="text-muted mb-0">Create an admission in Admissions &amp; beds to begin nursing documentation.</p>
+  </section>
+}

@@ -1,0 +1,10 @@
+.hit-list { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.hit-list li + li { border-top: 1px solid var(--border); }
+.hit { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; background: var(--surface, transparent); border: 0; text-align: left; color: var(--ink); }
+.hit:hover, .hit:focus-visible { background: var(--accent-soft, var(--info-soft)); outline: none; }
+.hit small { color: var(--muted); }
+.picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--info-border); border-radius: 10px; background: var(--info-soft); }
+.status[data-status='Ended'] { background: var(--kpi-rose-soft); border-color: var(--danger-border, var(--border)); color: var(--kpi-rose); }
+.care-tag { font-weight: 600; font-size: .8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.timeline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.timeline-list li { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }

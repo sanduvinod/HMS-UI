@@ -1,0 +1,76 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Referral Doctors</h1>
+    <p class="subtitle text-muted mb-0">Register the outside doctors who refer patients, with their shares, identity, bank details and documents.</p>
+  </div>
+  @if (canManage) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="add()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Register Referral Doctor</span>
+  </button>
+  }
+</div>
+
+<section class="patient-dash mb-4" aria-label="Referral doctors dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-chart-bar" aria-hidden="true"></i><span>Referral Doctors Dashboard</span></div>
+  </div>
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load referral doctors: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-share-alt" aria-hidden="true"></i>
+      Referral Doctors
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ total() | number }}</span>
+    </span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </span>
+  </div>
+  <p class="text-muted small mb-3">Referral doctors offered when registering patients.</p>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, phone or description..." searchLabel="Search referral doctors" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterRefStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterRefStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="referral doctors" label="Referral doctors table"
+      [emptyMessage]="hasFilters ? 'No referral doctors match these filters. Change or reset the search.' : 'No referral doctors yet. Add the outside doctors who refer patients.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-r let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-share-alt" aria-hidden="true"></i></span>
+          <b>{{ r.name }}</b>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="phone" let-r>{{ r.phone || '—' }}</ng-template>
+      <ng-template hmsCell="notes" let-r><span class="text-muted small">{{ r.notes || '—' }}</span></ng-template>
+      <ng-template hmsCell="status" let-r><span class="status status-pill" [attr.data-status]="r.isActive ? 'Active' : 'Inactive'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          @if (canManage) {
+          <button type="button" class="pt-btn edit" title="Edit referral doctor" [attr.aria-label]="'Edit ' + r.name" (click)="edit(r)">
+            <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="History" [attr.aria-label]="'History of ' + r.name" (click)="openHistory(r)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>

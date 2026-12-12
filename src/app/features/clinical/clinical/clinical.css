@@ -1,0 +1,15 @@
+.clinical-medicine { margin: 14px 0; padding: 16px; border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: var(--radius-sm); background: var(--surface-2); }
+.clinical-review { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px !important; font-weight: 500 !important; }
+.clinical-review input { width: 18px; height: 18px; flex-shrink: 0; }
+/* Printable prescription / summary */
+.clinical-prose { margin: 6px 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.7; }
+.clinical-document > h3 { margin-top: 20px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.clinical-document td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 639.98px) {
+  .clinical-medicine { padding: 12px; }
+}
+@media print {
+  .clinical-document { box-shadow: none !important; }
+  .clinical-document tr { break-inside: avoid; }
+  .clinical-document h3 { break-after: avoid; }
+}

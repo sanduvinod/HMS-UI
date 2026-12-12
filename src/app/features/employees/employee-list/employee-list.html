@@ -1,0 +1,162 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Employees</h1>
+    <p class="subtitle text-muted mb-0">Staff profiles, departments, logins and the full history of every change.</p>
+  </div>
+  @if (canManage) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="add()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Add Employee</span>
+  </button>
+  }
+</div>
+
+<section class="patient-dash mb-4" aria-label="Employee dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Employee Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Joining period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="empFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="empFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="empTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="empTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load employees: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-users" aria-hidden="true"></i>
+      Employee Records
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, ID, phone, email or role..." searchLabel="Search employees" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterDepartment" [options]="departmentOptions()" [ngModel]="departmentFilter" (ngModelChange)="onDepartmentChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by department"></p-select>
+        <label for="filterDepartment">{{ L.department }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterEmpStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterEmpStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="employees()" [lazy]="true" [numbered]="true"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="employees" label="Employees table" [emptyMessage]="hasFilters ? 'No Employees Found. Try a different search or period.' : 'No Employees Found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-d let-i="index">
+        <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2">{{ initials(d.name) }}</span>
+              <button type="button" class="name-link" (click)="view(d)">{{ d.name }}</button>
+            </div>
+      </ng-template>
+      <ng-template hmsCell="code" let-d let-i="index"><span class="record-id">{{ d.code }}</span></ng-template>
+      <ng-template hmsCell="department" let-d let-i="index"><span class="fw-semibold">{{ d.department }}</span> <small class="text-muted cell-sub"><span class="sep">· </span>{{ d.role }}</small></ng-template>
+      <ng-template hmsCell="username" let-d let-i="index">
+        @if (d.username) {
+              <span class="fw-semibold font-monospace">{{ d.username }}</span>
+              @if (d.mustChangePassword) {
+                @if (tempPassword(d); as pw) {
+                  <small class="text-muted cell-sub font-monospace"><span class="sep"> · </span>Temp password: <strong>{{ pw }}</strong></small>
+                } @else if (canResetLogin(d)) {
+                  <button type="button" class="btn btn-link btn-sm p-0 align-baseline ms-1" (click)="resetLogin(d)">Issue new password</button>
+                }
+              }
+            } @else { <span class="text-muted small">No login</span> }
+      </ng-template>
+      <ng-template hmsCell="c4" let-d let-i="index"><span>{{ d.phone }}</span> <small class="text-muted cell-sub"><span class="sep">· </span>{{ d.email || 'No email added' }}</small></ng-template>
+      <ng-template hmsCell="joined" let-d let-i="index">{{ dateText(d.joined) }}</ng-template>
+      <ng-template hmsCell="status" let-d let-i="index"><span class="status status-pill" [class.active]="d.active" [class.inactive]="!d.active">{{ d.active ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-d>
+            <div class="pt-btn-group">
+              <button type="button" class="pt-btn view" title="View employee" aria-label="View employee" (click)="view(d)">
+                <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+              </button>
+              @if (canManage) {
+              <button type="button" class="pt-btn edit" title="Edit employee" aria-label="Edit employee" (click)="edit(d)">
+                <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+              </button>
+              <button type="button" class="pt-btn" [class.deact]="d.active" [class.react]="!d.active" [title]="d.active ? 'Deactivate employee' : 'Activate employee'"
+                [attr.aria-label]="d.active ? 'Deactivate employee' : 'Activate employee'" (click)="askStatus(d)">
+                <i class="pi" [class.pi-ban]="d.active" [class.pi-replay]="!d.active" aria-hidden="true"></i><span class="pt-btn-text">{{ d.active ? 'Deactivate' : 'Activate' }}</span>
+              </button>
+              }
+              @if (d.licences.length) {
+              <button type="button" class="pt-btn cert" title="View certificates" aria-label="View certificates" (click)="certTarget = d">
+                <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Files</span>
+              </button>
+              }
+            </div>
+          </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!statusTarget" (visibleChange)="!$event && closeStatus()" [modal]="true" [closable]="true" [draggable]="false"
+  [header]="(statusTarget?.active ? 'Deactivate ' : 'Activate ') + (statusTarget?.name ?? '')" [style]="{ width: '30rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-4">The employee record is kept. Their login is {{ statusTarget?.active ? 'blocked' : 'restored' }} and the change is saved in their history.</p>
+  <p-floatlabel variant="on">
+    <textarea pTextarea id="empStatusReason" rows="3" maxlength="500" class="w-100" [(ngModel)]="statusReason"
+      [class.ng-invalid]="statusSubmitted && !statusReason.trim()" [class.ng-dirty]="statusSubmitted"></textarea>
+    <label for="empStatusReason">Reason for status change <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  @if (statusSubmitted && !statusReason.trim()) { <small class="field-error text-danger d-block mt-1">Reason for status change is required.</small> }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeStatus()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmStatus()" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>Confirm</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!certTarget" (visibleChange)="!$event && (certTarget = null)" [modal]="true" [draggable]="false"
+  [header]="'Certificates · ' + (certTarget?.name ?? '')" [style]="{ width: '36rem', maxWidth: '94vw' }">
+  @for (c of certTarget?.licences ?? []; track c) { <div class="mb-2"><app-stored-file [fileKey]="c" [large]="true" /></div> }
+</p-dialog>
+
+<p-dialog [visible]="!!issued()" (visibleChange)="!$event && clearIssued()" [modal]="true" [closable]="false" [draggable]="false"
+  header="Login created" [style]="{ width: '30rem', maxWidth: '94vw' }">
+  @if (issued(); as i) {
+  <p class="small text-muted">Share these with {{ i.name }}. The password is shown only now{{ i.emailedTo ? ' and was emailed to ' + i.emailedTo : '' }}; they must change it at first sign-in.</p>
+  <dl class="mb-0">
+    <dt class="small text-muted">Username</dt><dd class="font-monospace fw-semibold">{{ i.username }}</dd>
+    <dt class="small text-muted">Temporary password</dt><dd class="font-monospace fw-semibold">{{ i.temporaryPassword }}</dd>
+  </dl>
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="copyIssued()"><i class="pi pi-copy" aria-hidden="true"></i><span>Copy Details</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="clearIssued()"><i class="pi pi-check" aria-hidden="true"></i><span>Done</span></button>
+  </ng-template>
+</p-dialog>

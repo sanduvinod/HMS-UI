@@ -1,0 +1,104 @@
+<div class="inv-toolbar no-print">
+  <button type="button" class="btn btn-action btn-back" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+  @if (bill()) {
+  <button type="button" class="btn btn-action btn-save" (click)="print()"><i class="pi pi-print" aria-hidden="true"></i><span>Print / Save PDF</span></button>
+  }
+</div>
+
+@if (error()) {
+<div class="alert alert-danger" role="alert"><strong>Invoice could not be loaded:</strong> {{ error() }}</div>
+} @else if (bill(); as b) {
+<article class="invoice-sheet" aria-label="IP invoice">
+  <header class="inv-head">
+    <div class="inv-brand">
+      @if (logo.src) { <img class="inv-logo" [src]="logo.src" alt="Hospital logo" /> }
+      <div>
+        <h1 class="inv-hospital">{{ hospital().name || 'Hospital' }}</h1>
+        @if (hospital().address) { <div class="inv-line">{{ hospital().address }}</div> }
+        @if (hospital().phone) { <div class="inv-line">Phone: {{ hospital().phone }}</div> }
+      </div>
+    </div>
+    <div class="inv-title">
+      <h2>IP INVOICE</h2>
+      <div><span>Invoice No.</span> <b>{{ b.number }}</b></div>
+      <div><span>Date</span> <b>{{ when(b.dischargedAt || b.admittedAt) }}</b></div>
+      <div><span class="inv-status" [attr.data-status]="b.status">{{ b.status }}</span></div>
+    </div>
+  </header>
+
+  <section class="inv-parties">
+    <div>
+      <h3>From</h3>
+      <b>{{ hospital().name || 'Hospital' }}</b>
+      @if (hospital().address) { <div>{{ hospital().address }}</div> }
+      @if (hospital().phone) { <div>Phone: {{ hospital().phone }}</div> }
+    </div>
+    <div>
+      <h3>Billed to</h3>
+      <b>{{ b.patientName }}</b>
+      <div>UHID: {{ b.patientUhid }}</div>
+      @if (patient(); as p) {
+        @if (p.phone) { <div>Mobile: {{ p.phone }}</div> }
+        @if (patientAddress()) { <div>Address: {{ patientAddress() }}</div> }
+      }
+    </div>
+    <div>
+      <h3>Admitting doctor</h3>
+      <b>{{ b.doctor }}</b>
+      @if (b.reason) { <h3 class="mt-2">Reason for admission</h3><div>{{ b.reason }}</div> }
+    </div>
+  </section>
+
+  <section class="inv-stay">
+    <div><span>Admission no.</span><b>{{ b.number }}</b></div>
+    <div><span>Bed</span><b>{{ b.bed }}</b></div>
+    <div><span>Admitted</span><b>{{ when(b.admittedAt) }}</b></div>
+    <div><span>{{ b.stay === 'Discharged' ? 'Discharged' : 'Stay' }}</span><b>{{ b.stay === 'Discharged' ? when(b.dischargedAt) : 'Still admitted' }}</b></div>
+  </section>
+
+  <table class="inv-table">
+    <thead><tr><th>#</th><th>Date</th><th>Service</th><th>Doctor</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+      @for (c of b.charges; track c.id) {
+      <tr><td>{{ $index + 1 }}</td><td>{{ day(c.date) }}</td><td>{{ c.description }}<small class="inv-cat">{{ c.category }}</small></td><td>{{ c.doctorName || '—' }}</td><td class="num">₹ {{ c.unitPrice | number:'1.2-2' }}</td><td class="num">{{ c.quantity }}</td><td class="num">₹ {{ c.total | number:'1.2-2' }}</td></tr>
+      } @empty {
+      <tr><td colspan="7" class="text-center">No charges on this bill.</td></tr>
+      }
+    </tbody>
+  </table>
+
+  <section class="inv-foot">
+    <div class="inv-notes">
+      <div><span>Items</span> <b>{{ b.charges.length }}</b> <span class="muted">({{ units() }} unit{{ units() === 1 ? '' : 's' }})</span></div>
+      @if (b.payments.length) {
+      <h3>Payments received</h3>
+      <table class="inv-mini">
+        <thead><tr><th>Receipt</th><th>Date</th><th>Mode</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+          @for (r of b.payments; track r.id) { <tr><td>{{ r.receiptNumber }}</td><td>{{ day(r.date) }}</td><td>{{ r.mode }}{{ r.reference ? ' · ' + r.reference : '' }}</td><td class="num">₹ {{ r.amount | number:'1.2-2' }}</td></tr> }
+        </tbody>
+      </table>
+      }
+    </div>
+    <div class="inv-totals">
+      <div><span>Subtotal</span><b>₹ {{ b.gross | number:'1.2-2' }}</b></div>
+      <div><span>Discount</span><b>− ₹ {{ b.discount | number:'1.2-2' }}</b></div>
+      <div class="grand"><span>Total amount</span><b>₹ {{ b.total | number:'1.2-2' }}</b></div>
+      <div><span>Paid</span><b>₹ {{ b.paid | number:'1.2-2' }}</b></div>
+      @if (b.refund > 0) {
+      <div class="due"><span>Refund pending</span><b>₹ {{ b.refund | number:'1.2-2' }}</b></div>
+      } @else {
+      <div class="due"><span>Balance due</span><b>₹ {{ b.due | number:'1.2-2' }}</b></div>
+      }
+    </div>
+  </section>
+
+  <footer class="inv-sign">
+    <div>Patient signature</div>
+    <div>Authorised signatory</div>
+  </footer>
+  <p class="inv-thanks">This is a computer-generated invoice. Thank you.</p>
+</article>
+} @else {
+<div class="invoice-sheet"><p-skeleton width="100%" height="18rem"></p-skeleton></div>
+}

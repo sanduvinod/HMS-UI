@@ -1,0 +1,91 @@
+@if(mode==='dashboard'){
+<div class="dash-heading"><div><h1>Dashboard</h1><p class="subtitle">Overview of your hospital operations</p></div>
+<div class="dash-filters" role="group" aria-label="Dashboard date filters"><p-datepicker [(ngModel)]="from" (ngModelChange)="datesChanged()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" appendTo="body" styleClass="h-44" inputStyleClass="h-44" ariaLabel="From date" /><span aria-hidden="true">–</span><p-datepicker [(ngModel)]="to" (ngModelChange)="datesChanged()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" appendTo="body" styleClass="h-44" inputStyleClass="h-44" ariaLabel="To date" />
+@for(p of periods;track p.id){<button type="button" [class.chosen]="period===p.id" [attr.aria-pressed]="period===p.id" (click)="setPeriod(p.id)">{{p.label}}</button>}</div></div>
+
+<section class="dash-tiles">
+@if(loading){
+<div class="dash-tile purple p-3"><p-skeleton width="60%" height="1.2rem" class="mb-2"></p-skeleton><p-skeleton width="80%" height="1.8rem"></p-skeleton></div>
+<div class="dash-tile coral p-3"><p-skeleton width="60%" height="1.2rem" class="mb-2"></p-skeleton><p-skeleton width="80%" height="1.8rem"></p-skeleton></div>
+<div class="dash-tile teal p-3"><p-skeleton width="60%" height="1.2rem" class="mb-2"></p-skeleton><p-skeleton width="80%" height="1.8rem"></p-skeleton></div>
+<div class="dash-tile blue p-3"><p-skeleton width="60%" height="1.2rem" class="mb-2"></p-skeleton><p-skeleton width="80%" height="1.8rem"></p-skeleton></div>
+}@else{
+<button type="button" class="dash-tile purple" (click)="go('directory')"><span class="dash-tile-icon"><i class="pi pi-users fs-4" aria-hidden="true"></i></span><span><span class="dash-tile-label">Total patients</span><strong>{{patients.length.toLocaleString('en-IN')}}</strong><small>Registered patients</small></span></button>
+<button type="button" class="dash-tile coral" (click)="go('appointments')"><span class="dash-tile-icon"><i class="pi pi-calendar fs-4" aria-hidden="true"></i></span><span><span class="dash-tile-label">Appointments</span><strong>{{activeAppointments.length}}</strong><small>Scheduled {{rangeLabel}}</small></span></button>
+<button type="button" class="dash-tile teal" (click)="go('inpatient')"><span class="dash-tile-icon"><i class="pi pi-building fs-4" aria-hidden="true"></i></span><span><span class="dash-tile-label">Occupied beds</span><strong>{{bedCount('Occupied')}} / {{inpatient.beds.length}}</strong><small>Currently occupied</small></span></button>
+<button type="button" class="dash-tile blue" (click)="go('billing')"><span class="dash-tile-icon"><i class="pi pi-receipt fs-4" aria-hidden="true"></i></span><span><span class="dash-tile-label">OP billing</span><strong [attr.title]="full(opTotal)">{{money(opTotal)}}</strong><small>From {{opInvoices.length}} invoice(s) {{rangeLabel}}</small></span></button>
+}
+</section>
+
+<section class="dash-minis">
+<button type="button" class="dash-mini pink" (click)="go('inpatient')"><span class="dash-mi">₹</span><span><small>IP billing</small><b [attr.title]="full(ipTotal)">{{money(ipTotal)}}</b><small>{{ipBills.length}} final bill(s)</small></span></button>
+<button type="button" class="dash-mini lilac" (click)="go('pharmacy')"><span class="dash-mi">✚</span><span><small>Pharmacy sales</small><b [attr.title]="full(pharmacyTotal)">{{money(pharmacyTotal)}}</b><small>{{pharmacyBills}} bill(s)</small></span></button>
+<button type="button" class="dash-mini cream" (click)="go('inpatient')"><span class="dash-mi">⇲</span><span><small>New admissions</small><b>{{newAdmissions.length}}</b><small>{{rangeLabel}}</small></span></button>
+<button type="button" class="dash-mini sky" (click)="go('inpatient')"><span class="dash-mi">↪</span><span><small>Discharges</small><b>{{discharges.length}}</b><small>{{rangeLabel}}</small></span></button>
+</section>
+
+<section class="dash-minis" aria-label="Clinical and care">
+<button type="button" class="dash-mini mint" (click)="go('membership')"><span class="dash-mi">★</span><span><small>Active memberships</small><b>{{activeMemberships.length}}</b><small>{{membershipsSold.length}} started {{rangeLabel}}</small></span></button>
+<button type="button" class="dash-mini pink" (click)="go('nursing')"><span class="dash-mi">♥</span><span><small>Open care tasks</small><b>{{openCareTasks.length}}</b><small>{{overdueCareTasks.length}} overdue</small></span></button>
+<button type="button" class="dash-mini cream" (click)="go('housekeeping')"><span class="dash-mi">✧</span><span><small>Cleaning in progress</small><b>{{openCleaning.length}}</b><small>{{cleaningToReview.length}} awaiting review</small></span></button>
+<button type="button" class="dash-mini lilac" (click)="go('doctors')"><span class="dash-mi">⚕</span><span><small>Doctors</small><b>{{doctors.length}}</b><small>On the hospital roll</small></span></button>
+<button type="button" class="dash-mini sky" (click)="go('employees')"><span class="dash-mi">☺</span><span><small>Employees</small><b>{{employeeCount}}</b><small>{{openWorkTasks.length}} open work tasks</small></span></button>
+</section>
+
+<section class="dash-minis" aria-label="Management and specialty">
+<button type="button" class="dash-mini mint" (click)="go('insurance')"><span class="dash-mi">⛨</span><span><small>Insurance / TPA</small><b>{{insurance.open}} open</b><small>{{insurance.total}} claims in all</small></span></button>
+<button type="button" class="dash-mini pink" (click)="go('theatre')"><span class="dash-mi">✚</span><span><small>Operation theatre</small><b>{{theatre.open}} scheduled</b><small>{{theatre.total}} cases in all</small></span></button>
+<button type="button" class="dash-mini sky" (click)="go('mrd')"><span class="dash-mi">▤</span><span><small>Medical records</small><b>{{mrd.open}} pending</b><small>{{mrd.total}} files in all</small></span></button>
+<button type="button" class="dash-mini lilac" (click)="go('equipment')"><span class="dash-mi">⚙</span><span><small>Equipment</small><b>{{equipment.open}} need attention</b><small>{{equipment.total}} assets in all</small></span></button>
+<button type="button" class="dash-mini cream" (click)="go('tasks')"><span class="dash-mi">☑</span><span><small>Work tasks</small><b>{{openWorkTasks.length}} open</b><small>Assigned to staff</small></span></button>
+</section>
+
+<section class="dash-minis dash-minis--cash" aria-label="Cash movement">
+<button type="button" class="dash-mini mint" (click)="go('billing')"><span class="dash-mi">↓</span><span><small>Receipts recorded</small><b [attr.title]="full(cashIn)">{{billMoney(cashIn)}}</b><small>OP, IP, pharmacy, memberships {{rangeLabel}}</small></span></button>
+<button type="button" class="dash-mini cream" (click)="go('billing')"><span class="dash-mi">↑</span><span><small>Payouts recorded</small><b [attr.title]="full(cashOut)">{{billMoney(cashOut)}}</b><small>Doctor payments {{rangeLabel}}</small></span></button>
+<button type="button" class="dash-mini sky" (click)="go('billing')"><span class="dash-mi">⇄</span><span><small>Net cash movement</small><b [attr.title]="full(cashIn - cashOut)">{{billMoney(cashIn - cashOut)}}</b><small>{{cashEntries.length}} entries {{rangeLabel}}</small></span></button>
+</section>
+
+<section class="dash-row three">
+<article class="dash-panel"><h2>Appointments by status</h2><div class="dash-donutrow"><div class="dash-donut" [style.background]="statusRing"><div class="dash-donut-inner">{{rangeAppointments.length}}<small>{{rangeLabel}}</small></div></div>
+<div class="dash-legend">@for(s of statusSlices;track s.label){<div><span><i [style.background]="s.color"></i>{{s.label}}</span><b>{{s.value}}</b></div>}</div></div></article>
+<article class="dash-panel"><h2>Bed occupancy</h2><div class="dash-donutrow"><div class="dash-donut" [style.background]="bedRing"><div class="dash-donut-inner">{{occupancy}}%<small>{{bedCount('Occupied')}} / {{inpatient.beds.length}}</small></div></div>
+<div class="dash-legend">@for(s of bedSlices;track s.label){<div><span><i [style.background]="s.color"></i>{{s.label}}</span><b>{{s.value}}</b></div>}</div></div></article>
+<article class="dash-panel"><h2>Revenue overview <small>last 7 days</small></h2><div class="dash-bars" role="img" [attr.aria-label]="'Daily revenue for the 7 days ending '+to">@for(b of revenueBars;track b.day){<div class="dash-bar-col"><i [style.height.%]="b.height" [title]="b.label+': '+money(b.value)"></i><small>{{b.label}}</small></div>}</div></article>
+</section>
+
+<section class="dash-row flow">
+<article class="dash-panel"><h2>Patient flow <small>{{rangeLabel}}</small></h2><div class="dash-flow"><div><span>♙</span><b>{{patients.length}}</b><small>Total patients</small></div><i aria-hidden="true">→</i><div><span>♧</span><b>{{activeAppointments.length}}</b><small>OP visits</small></div><i aria-hidden="true">→</i><div><span>▣</span><b>{{newAdmissions.length}}</b><small>Admissions</small></div><i aria-hidden="true">→</i><div><span>⇥</span><b>{{discharges.length}}</b><small>Discharges</small></div></div></article>
+<article class="dash-panel"><h2>Department-wise visits</h2>@if(departmentVisits.length){<div class="dash-dept">@for(d of departmentVisits;track d.name){<div><span>{{d.name}}</span><i [style.width.%]="d.width"></i><b>{{d.value}}</b></div>}</div>}@else{<p class="dash-empty">No visits {{rangeLabel}}.</p>}</article>
+<article class="dash-panel"><h2>Gender distribution</h2><div class="dash-dist"><div class="dash-ring" [style.background]="genderRing"><div>{{patients.length}}<small>Patients</small></div></div><div class="dash-ring-legend">@for(s of genderSlices;track s.label){<span><i [style.background]="s.color"></i>{{s.label}}<b>{{share(s.value,genderSlices)}}%</b></span>}</div></div></article>
+</section>
+
+<section class="dash-row four">
+<article class="dash-panel"><h2>Revenue by service type</h2><div class="dash-dist"><div class="dash-ring" [style.background]="revenueRing"><div class="small">{{money(revenueTotal)}}<small>Total revenue</small></div></div><div class="dash-ring-legend">@for(s of revenueSlices;track s.label){<span><i [style.background]="s.color"></i>{{s.label}}<b>{{share(s.value,revenueSlices)}}%</b></span>}@empty{<span class="dash-empty">No billing {{rangeLabel}}.</span>}</div></div></article>
+<article class="dash-panel"><h2>OP vs IP trend <small>last 7 days</small></h2><div class="dash-trend-key"><span class="op">● OP visits ({{opIpTrend.opTotal}})</span><span class="ip">● IP admissions ({{opIpTrend.ipTotal}})</span></div>
+<div class="dash-trend dash-trend-bars" role="img" aria-label="OP visits and IP admissions per day">@for(item of opIpTrend.items;track $index){<div class="dash-trend-col"><div class="dash-trend-bar-pair"><i class="bar-op" [style.height.%]="item.opHeight" [title]="'OP: '+item.opVal"></i><i class="bar-ip" [style.height.%]="item.ipHeight" [title]="'IP: '+item.ipVal"></i></div></div>}</div>
+<div class="dash-axis">@for(l of opIpTrend.labels;track $index){<small>{{l}}</small>}</div></article>
+<article class="dash-panel"><h2>Age group distribution</h2><div class="dash-age">@for(g of ageGroups;track g.label){<div><b>{{g.share}}%</b><i [style.height.%]="g.height"></i><small>{{g.label}}</small></div>}</div></article>
+<article class="dash-panel"><h2>Appointment conversion</h2><div class="dash-gauge" [style.background]="gauge"><div class="dash-gauge-value">{{conversion.rate}}%<small>Completed rate</small></div></div><p class="dash-caption">{{conversion.done}} completed / {{conversion.booked}} booked</p></article>
+</section>
+
+<section class="dash-row tables">
+<article class="dash-panel"><div class="dash-panelhead"><h2>Recent appointments</h2><button type="button" class="text-button" (click)="go('appointments')">View all</button></div>
+<hms-data-table [columns]="appointmentColumns" [rows]="recentAppointments" [paginator]="false" noun="appointments" label="Recent appointments" [emptyMessage]="'No appointments ' + rangeLabel + '.'">
+<ng-template hmsCell="time" let-a>{{a.time}} <small class="dash-sub">{{a.date}}</small></ng-template>
+<ng-template hmsCell="patientName" let-a><span class="dash-person">{{initials(a.patientName)}}</span>{{a.patientName}}</ng-template>
+<ng-template hmsCell="doctorName" let-a>{{a.doctorName}}</ng-template>
+<ng-template hmsCell="status" let-a><span class="status" [attr.data-status]="a.status">{{a.status}}</span></ng-template>
+</hms-data-table></article>
+<article class="dash-panel"><div class="dash-panelhead"><h2>Recent admissions</h2><button type="button" class="text-button" (click)="go('inpatient')">View all</button></div>
+<hms-data-table [columns]="admissionColumns" [rows]="recentAdmissions" [paginator]="false" noun="admissions" label="Recent admissions" emptyMessage="No admissions yet.">
+<ng-template hmsCell="patient" let-a>{{a.patient.name}}</ng-template>
+<ng-template hmsCell="bedId" let-a>{{a.bedId}}</ng-template>
+<ng-template hmsCell="ward" let-a>{{a.ward}}</ng-template>
+<ng-template hmsCell="status" let-a><span class="status" [attr.data-status]="a.status">{{a.status}}</span></ng-template>
+</hms-data-table></article>
+</section>
+
+<section class="dash-panel dash-performance" aria-label="Monthly performance"><h2>Monthly performance <small>vs previous month</small></h2><div class="dash-perf-grid">@for(m of monthly;track m.label){<div><span>{{m.icon}} {{m.label}}</span><strong [class.down]="!m.up">{{m.text}}</strong></div>}</div></section>
+}@else{<section class="patient-history"><h3>Visit history</h3><div class="mb-3" style="max-width: 320px;"><p-floatlabel variant="on"><p-select inputId="historyModuleFilter" [options]="historyModuleOptions" [ngModel]="module || null" (ngModelChange)="module = $event || ''" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="historyModuleFilter">Record type</label></p-floatlabel></div><p class="muted">Grouped by module · current session</p>@for(r of records;track r.module+r.id){<article class="history-record"><div><b>{{r.module}}</b><span class="status">{{r.status}}</span></div><p>{{r.description}}</p><small>{{r.id}} · {{r.date}}</small></article>}@empty{<div class="empty"><p>No matching records for this patient yet.</p></div>}</section>}
+

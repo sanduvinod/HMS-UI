@@ -1,0 +1,25 @@
+
+.status[data-status="Upcoming"] { background: color-mix(in srgb, var(--kpi-blue, #2563eb) 12%, var(--surface)); color: var(--kpi-blue, #1d4ed8); }
+.status[data-status="Inactive"] { background: color-mix(in srgb, var(--muted, #64748b) 14%, var(--surface)); color: var(--muted, #475569); }
+
+.pm-tabs .nav-link { display: inline-flex; align-items: center; min-height: 40px; }
+.pm-tab-count {
+  margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.pm-tabs .nav-link:hover:not(.active), .pm-tabs .nav-link:focus-visible:not(.active) {
+  background: var(--nav-active-bg); color: var(--nav-active); border-color: var(--nav-active-bg);
+}
+@media (max-width: 767.98px) {
+  .pm-tabs { flex-wrap: wrap; }
+  .pm-tabs .nav-link { white-space: nowrap; }
+}
+@media (max-width: 991.98px) {
+  .patient-table .patient-avatar { display: none; }
+}
+
+.pm-group-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: var(--muted, #475569); padding-top: 4px; border-top: 1px dashed var(--border, #e2e8f0); }
+
+:host ::ng-deep .pm-dialog .p-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; }
+:host ::ng-deep .pm-dialog .p-dialog-content { padding: 8px 24px 20px; }

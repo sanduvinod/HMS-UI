@@ -1,0 +1,58 @@
+
+.appt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--scrim);
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+
+.appt-modal-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+}
+
+.pt-btn.checkin {
+  background: var(--success-soft, #e8f6ee);
+  border-color: var(--success-border, #b9e4c9);
+  color: var(--success);
+}
+
+.pt-btn.checkin:hover:not(:disabled) { background: var(--success); border-color: var(--success); color: var(--on-dark); }
+.pt-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.pt-btn.cancel {
+  background: var(--kpi-rose-soft);
+  border-color: var(--danger-border, #f5b5b5);
+  color: var(--kpi-rose);
+}
+
+.pt-btn.cancel:hover { background: var(--kpi-rose); border-color: var(--kpi-rose); color: var(--on-dark); }
+
+.btn-danger-action {
+  background: var(--kpi-rose);
+  border-color: var(--kpi-rose);
+  color: var(--on-dark);
+}
+
+.status[data-status='Booked'] { background: var(--kpi-blue-soft); color: var(--kpi-blue); border-color: var(--info-border); }
+.status[data-status='Checked in'] { background: var(--kpi-amber-soft); color: var(--kpi-amber); border-color: var(--warning-border); }
+.status[data-status='Completed'] { background: var(--success-soft, #e8f6ee); color: var(--success); border-color: var(--success-border, #b9e4c9); }
+.status[data-status='Cancelled'] { background: var(--kpi-rose-soft); color: var(--kpi-rose); border-color: var(--danger-border, #f5b5b5); }
+
+.gender-row .g.done i { background: var(--success); }
+
+.dash-cards .gender-card .gender-row { gap: 4px 12px; }
+
+@media (max-width: 991.98px) {
+  .pt-btn-group { flex-wrap: nowrap; }
+}

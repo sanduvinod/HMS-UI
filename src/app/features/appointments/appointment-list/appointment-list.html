@@ -1,0 +1,170 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Appointments</h1>
+    <p class="subtitle text-muted mb-0">Book visits and manage the consultation queue.</p>
+  </div>
+  @if (canBook) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="book()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Book Appointment</span>
+  </button>
+  }
+</div>
+
+<section class="patient-dash mb-4" aria-label="Appointment dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Appointment Dashboard</span>
+    </div>
+    <p-selectbutton
+      class="period-switch"
+      [options]="periodOptions"
+      [ngModel]="period()"
+      (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      size="small"
+      aria-label="Appointment period"
+    ></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="apptFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="apptFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="apptTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="apptTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Appointment figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load appointments: ' + error()" (retry)="refresh()" />
+}
+
+@if (cancelTarget; as a) {
+  <div class="appt-modal-backdrop" (click)="closeCancel()">
+    <div class="appt-modal-card card shadow-lg p-4" (click)="$event.stopPropagation()">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div>
+          <h2 class="h5 mb-0">Cancel Appointment</h2>
+          <p class="text-muted small mb-0">{{ a.token }} · {{ a.patientName }} · {{ a.date }} {{ a.time }}</p>
+        </div>
+        <button type="button" class="btn-close" (click)="closeCancel()" aria-label="Close"></button>
+      </div>
+      <p-floatlabel variant="on">
+        <textarea id="cancelApptReason" pTextarea [autoResize]="true" class="w-100" [(ngModel)]="cancelReason"
+          maxlength="500" rows="3" [class.ng-invalid]="cancelSubmitted && !cancelReason.trim()"
+          [class.ng-dirty]="cancelSubmitted" aria-required="true"></textarea>
+        <label for="cancelApptReason">Reason for Cancellation <span class="text-danger">*</span></label>
+      </p-floatlabel>
+      @if (cancelSubmitted && !cancelReason.trim()) {
+        <small class="field-error text-danger d-block mt-1">Reason for Cancellation is required.</small>
+      }
+      <div class="save-actions ms-auto mt-4">
+        <button class="btn btn-action btn-cancel" type="button" (click)="closeCancel()">
+          <i class="pi pi-times" aria-hidden="true"></i><span>Keep Appointment</span>
+        </button>
+        <button class="btn btn-action btn-danger-action" type="button" (click)="confirmCancel()">
+          <i class="pi pi-ban" aria-hidden="true"></i><span>Cancel Appointment</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-calendar" aria-hidden="true"></i>
+      Appointment Records
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, phone, token or doctor..." searchLabel="Search appointments" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterDoctor" [options]="doctorOptions" [ngModel]="doctorFilter" (ngModelChange)="onDoctorChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by doctor"></p-select>
+        <label for="filterDoctor">{{ L.doctor }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterApptStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterApptStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" trackKey="id"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="appointments" label="Appointment records" [emptyMessage]="hasFilters ? 'No appointments found. Try a different search or period.' : 'No appointments found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="patient" let-a let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2" aria-hidden="true">{{ initials(a.patientName) }}</span>
+          <button type="button" class="name-link" (click)="view(a)">{{ a.patientName }}</button>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="token" let-a><span class="record-id">{{ a.token }}</span></ng-template>
+      <ng-template hmsCell="doctor" let-a>{{ a.doctorName }}</ng-template>
+      <ng-template hmsCell="date" let-a>{{ dateText(a.date) }}</ng-template>
+      <ng-template hmsCell="status" let-a><hms-status-badge [status]="a.status" /></ng-template>
+      <ng-template hmsCell="actions" let-a>
+            <div class="pt-btn-group">
+              @if (canChange && a.status === 'Booked') {
+              <button type="button" class="pt-btn checkin" [disabled]="a.date !== today"
+                [title]="a.date === today ? 'Check in patient' : 'Check-in opens on ' + a.date"
+                aria-label="Check in patient" (click)="advance(a)">
+                <i class="pi pi-sign-in" aria-hidden="true"></i>
+              </button>
+              }
+              @if (canChange && a.status === 'Checked in') {
+              <button type="button" class="pt-btn checkin" title="Complete consultation" aria-label="Complete consultation" (click)="advance(a)">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+              </button>
+              }
+              @if (canBill && billable(a)) {
+              <button type="button" class="pt-btn invoice" title="Bill this visit" aria-label="Bill this visit" (click)="bill(a)">
+                <i class="pi pi-receipt" aria-hidden="true"></i><span class="pt-btn-text">Bill</span>
+              </button>
+              }
+              @if (canOpenInvoice && a.invoiceId) {
+              <button type="button" class="pt-btn invoice" title="Open the OP invoice" aria-label="Open the OP invoice" (click)="invoice(a)">
+                <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
+              </button>
+              }
+              <button type="button" class="pt-btn view" title="View appointment" aria-label="View appointment" (click)="view(a)">
+                <i class="pi pi-eye" aria-hidden="true"></i>
+              </button>
+              @if (canChange && a.status === 'Booked') {
+              <button type="button" class="pt-btn edit" title="Reschedule" aria-label="Reschedule appointment" (click)="reschedule(a)">
+                <i class="pi pi-calendar-clock" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="pt-btn cancel" title="Cancel visit" aria-label="Cancel visit" (click)="requestCancel(a)">
+                <i class="pi pi-times" aria-hidden="true"></i>
+              </button>
+              }
+            </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>

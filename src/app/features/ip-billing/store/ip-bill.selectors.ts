@@ -1,0 +1,20 @@
+import { createFeatureSelector, createSelector } from '@ngrx/store';
+import { IpBillState } from '../models/ip-bill.model';
+import { ipBillFeatureKey } from './ip-bill.reducer';
+
+const f = createFeatureSelector<IpBillState>(ipBillFeatureKey);
+export const selectIpBills = createSelector(f, s => s.items);
+export const selectIpTotal = createSelector(f, s => s.totalRecords);
+export const selectIpTotalAll = createSelector(f, s => s.totalAll);
+export const selectIpPeriodCount = createSelector(f, s => s.periodCount);
+export const selectIpBilled = createSelector(f, s => s.periodBilled);
+export const selectIpCollected = createSelector(f, s => s.periodCollected);
+export const selectIpDue = createSelector(f, s => s.periodDue);
+export const selectIpStatusCounts = createSelector(f, s => s.statusCounts);
+export const selectIpLoading = createSelector(f, s => s.loading);
+export const selectIpError = createSelector(f, s => s.error);
+export const selectIpFilters = createSelector(f, s => s.filters);
+export const selectCurrentIpBill = createSelector(f, s => s.current);
+export const selectCurrentIpLoading = createSelector(f, s => s.currentLoading);
+export const selectCurrentIpError = createSelector(f, s => s.currentError);
+export const selectIpSaving = createSelector(f, s => s.saving);

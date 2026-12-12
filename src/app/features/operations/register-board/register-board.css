@@ -1,0 +1,19 @@
+
+.status[data-status="Scheduled"], .status[data-status="Pending"], .status[data-status="Draft"], .status[data-status="Available"] {
+  background: color-mix(in srgb, var(--kpi-blue, #2563eb) 12%, var(--surface)); color: var(--kpi-blue, #1d4ed8);
+}
+.status[data-status="In progress"], .status[data-status="In use"], .status[data-status="Submitted"], .status[data-status="Query"], .status[data-status="Maintenance"] {
+  background: color-mix(in srgb, var(--kpi-amber, #d97706) 14%, var(--surface)); color: var(--kpi-amber, #b45309);
+}
+.status[data-status="Completed"], .status[data-status="Complete"], .status[data-status="Approved"], .status[data-status="Released"], .status[data-status="Settled"] {
+  background: color-mix(in srgb, var(--kpi-green, #16a34a) 14%, var(--surface)); color: var(--kpi-green, #15803d);
+}
+.status[data-status="Cancelled"], .status[data-status="Rejected"], .status[data-status="Out of service"] {
+  background: color-mix(in srgb, var(--danger, #dc2626) 12%, var(--surface)); color: var(--danger, #b91c1c);
+}
+
+.overdue { color: var(--danger, #dc2626); font-weight: 700; }
+
+@media (max-width: 991.98px) {
+  .patient-table .patient-avatar { display: none; }
+}

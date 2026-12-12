@@ -1,0 +1,433 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+
+    <h1 class="h2 mb-1">Platform Settings</h1>
+    <p class="subtitle text-muted mb-0">
+      Manage SaaS platform identity, tenant security policies, session limits, and SMTP mail dispatch.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="btn btn-refresh h-44-btn px-3 d-inline-flex align-items-center gap-2"
+    (click)="loadSettings()"
+    [disabled]="loading || saving"
+  >
+    <i class="pi pi-refresh" [class.pi-spin]="loading" aria-hidden="true"></i>
+    <span>Reload</span>
+  </button>
+</div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex align-items-center justify-content-between mb-4" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="pi pi-exclamation-triangle fs-5" aria-hidden="true"></i>
+      <div><strong>Error:</strong> {{ error }}</div>
+    </div>
+    <button type="button" class="btn btn-outline-danger btn-sm" (click)="error = ''">Dismiss</button>
+  </div>
+}
+
+<app-toast [message]="notice" (cleared)="notice = ''" />
+
+@if (loading) {
+  <div class="card form-card shadow-sm p-4 mb-4">
+    <p-skeleton width="32%" height="1.5rem" class="mb-3"></p-skeleton>
+    <div class="row g-3">
+      <div class="col-12 col-md-6"><p-skeleton height="2.75rem"></p-skeleton></div>
+      <div class="col-12 col-md-6"><p-skeleton height="2.75rem"></p-skeleton></div>
+      <div class="col-12 col-md-6"><p-skeleton height="2.75rem"></p-skeleton></div>
+      <div class="col-12 col-md-6"><p-skeleton height="2.75rem"></p-skeleton></div>
+    </div>
+  </div>
+} @else {
+  <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()" novalidate>
+    <div class="registration-layout">
+      <div class="form-sections">
+
+        <section class="card form-card shadow-sm p-4" aria-label="Platform Identity and Support">
+          <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-building" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h5 mb-0">Platform Identity &amp; Support</h2>
+                <p class="text-muted small mb-0">Global SaaS platform name, operator organization, and billing currency.</p>
+              </div>
+            </div>
+            <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+          </div>
+
+          <div class="row g-3">
+
+            <div class="col-12">
+              <label class="form-label small text-muted mb-1" for="psLogo">Platform Logo <span class="text-danger">*</span></label>
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <div class="rounded border bg-light d-flex align-items-center justify-content-center" style="width:96px;height:96px;overflow:hidden">
+                  @if (logoSrc) {
+                    <img [src]="logoSrc" alt="Platform logo preview" style="max-width:100%;max-height:100%;object-fit:contain" />
+                  } @else {
+                    <i class="pi pi-image text-muted" style="font-size:1.6rem" aria-hidden="true"></i>
+                  }
+                </div>
+                <div>
+                  <input id="psLogo" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" (change)="uploadLogo($event)" [disabled]="uploadingLogo" />
+                  <small class="text-muted d-block mt-1">PNG, JPG or WebP, up to 2 MB.</small>
+                  @if (uploadingLogo) { <small class="text-muted d-block"><i class="pi pi-spin pi-spinner me-1"></i>Uploading…</small> }
+                  @if (submitted && settingsForm.controls.logoKey.invalid) {
+                    <small class="field-error text-danger d-block mt-1">Upload the platform logo.</small>
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input
+                  id="psPlatformName"
+                  pInputText
+                  formControlName="platformName"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.platformName.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psPlatformName">Platform Brand Name <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.platformName.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Platform brand name is required.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input
+                  id="psOrgName"
+                  pInputText
+                  formControlName="organizationName"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.organizationName.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psOrgName">Operator Legal Organization <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.organizationName.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Operator organization name is required.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSupportEmail"
+                  pInputText
+                  type="email"
+                  formControlName="supportEmail"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.supportEmail.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSupportEmail">Support Email <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.supportEmail.invalid) {
+                <small class="field-error text-danger d-block mt-1">Enter a valid support email address.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSupportPhone"
+                  pInputText
+                  type="tel"
+                  formControlName="supportPhone"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.supportPhone.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSupportPhone">Support Helpline <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.supportPhone.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Support phone number is required.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="psCurrency"
+                  [options]="currencyOptions"
+                  formControlName="platformCurrency"
+                  optionLabel="label"
+                  optionValue="value"
+                  appendTo="body"
+                  styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="submitted && settingsForm.controls.platformCurrency.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+                <label for="psCurrency">Platform Currency <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.platformCurrency.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Currency format is required.</small>
+              }
+            </div>
+
+            <div class="col-12">
+              <p-floatlabel variant="on">
+                <input
+                  id="psHeroHeadline"
+                  pInputText
+                  formControlName="heroHeadline"
+                  class="w-100"
+                  maxlength="200"
+                  [class.ng-invalid]="submitted && settingsForm.controls.heroHeadline.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psHeroHeadline">Login Hero Headline <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.heroHeadline.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Login hero headline is required.</small>
+              }
+            </div>
+
+            <div class="col-12">
+              <p-floatlabel variant="on">
+                <textarea
+                  id="psHeroDescription"
+                  pTextarea
+                  formControlName="heroDescription"
+                  rows="2"
+                  maxlength="500"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.heroDescription.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                ></textarea>
+                <label for="psHeroDescription">Login Hero Description <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.heroDescription.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">Login hero description is required.</small>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="card form-card shadow-sm p-4" aria-label="Security and Governance">
+          <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="step-badge">02</span>
+        <span class="section-icon rose"><i class="pi pi-shield" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h5 mb-0">Security &amp; Subscription Policies</h2>
+                <p class="text-muted small mb-0">Grace periods, idle timeouts, and platform-wide access flags.</p>
+              </div>
+            </div>
+            <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input
+                  id="psGraceDays"
+                  pInputText
+                  type="number"
+                  min="0"
+                  max="90"
+                  formControlName="defaultGracePeriodDays"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.defaultGracePeriodDays.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psGraceDays">Default Grace Period (Days) <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.defaultGracePeriodDays.invalid) {
+                <small class="field-error text-danger d-block mt-1">Enter a valid number between 0 and 90 days.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSessionTimeout"
+                  pInputText
+                  type="number"
+                  min="5"
+                  max="1440"
+                  formControlName="sessionTimeoutMinutes"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.sessionTimeoutMinutes.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSessionTimeout">Session Timeout (Minutes) <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.sessionTimeoutMinutes.invalid) {
+                <small class="field-error text-danger d-block mt-1">Enter between 5 and 1440 minutes.</small>
+              }
+            </div>
+          </div>
+
+          <div class="d-flex flex-column gap-3">
+            <div class="d-flex justify-content-between align-items-center p-3 rounded border bg-light">
+              <div>
+                <div class="fw-semibold text-dark">Enforce MFA for Platform &amp; Hospital Admins</div>
+                <small class="text-muted">Require multi-factor authentication during administrative sign-in.</small>
+              </div>
+              <p-toggleswitch inputId="psEnforceMfa" formControlName="enforceMfaForAdmins"></p-toggleswitch>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center p-3 rounded border bg-light">
+              <div>
+                <div class="fw-semibold text-dark">Allow Hospital Self-Registration</div>
+                <small class="text-muted">When disabled, only Super Admins can onboard new tenant hospitals.</small>
+              </div>
+              <p-toggleswitch inputId="psSelfReg" formControlName="allowHospitalSelfRegistration"></p-toggleswitch>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center p-3 rounded border border-warning bg-warning-subtle">
+              <div>
+                <div class="fw-semibold text-dark">Platform Maintenance Mode</div>
+                <small class="text-muted">Temporarily restrict tenant portal access during planned upgrades.</small>
+              </div>
+              <p-toggleswitch inputId="psMaintMode" formControlName="maintenanceMode"></p-toggleswitch>
+            </div>
+          </div>
+        </section>
+
+        <section class="card form-card shadow-sm p-4" aria-label="SMTP Notification Gateway">
+          <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="step-badge">03</span>
+        <span class="section-icon blue"><i class="pi pi-envelope" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h5 mb-0">Email &amp; SMTP Notification Gateway</h2>
+                <p class="text-muted small mb-0">Configure outbound email alerts for hospital credentials and renewals.</p>
+              </div>
+            </div>
+            <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center p-3 rounded border bg-light mb-3">
+            <div>
+              <div class="fw-semibold text-dark">Enable Outbound Platform Email Notifications</div>
+              <small class="text-muted">Send onboarding credentials, reset links, and expiry reminders automatically.</small>
+            </div>
+            <p-toggleswitch inputId="psEnableEmail" formControlName="enableEmailNotifications"></p-toggleswitch>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-md-5">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSmtpHost"
+                  pInputText
+                  formControlName="smtpHost"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.smtpHost.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSmtpHost">SMTP Host <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.smtpHost.hasError('required')) {
+                <small class="field-error text-danger d-block mt-1">SMTP host is required.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-3">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSmtpPort"
+                  pInputText
+                  type="number"
+                  min="1"
+                  max="65535"
+                  formControlName="smtpPort"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.smtpPort.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSmtpPort">SMTP Port <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.smtpPort.invalid) {
+                <small class="field-error text-danger d-block mt-1">Port must be 1–65535.</small>
+              }
+            </div>
+
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <input
+                  id="psSenderEmail"
+                  pInputText
+                  type="email"
+                  formControlName="smtpSenderEmail"
+                  class="w-100"
+                  [class.ng-invalid]="submitted && settingsForm.controls.smtpSenderEmail.invalid"
+                  [class.ng-dirty]="submitted"
+                  aria-required="true"
+                />
+                <label for="psSenderEmail">Sender Email <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if (submitted && settingsForm.controls.smtpSenderEmail.invalid) {
+                <small class="field-error text-danger d-block mt-1">Enter a valid sender email.</small>
+              }
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="registration-side">
+        <div class="card guidance shadow-sm p-4">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-badge"><i class="pi pi-cog" aria-hidden="true"></i></span>
+            <h2 class="h6 mb-0">Platform Defaults</h2>
+          </div>
+          <p class="small text-muted mb-3">
+            Changes saved here apply immediately across all SaaS platform control screens and automated notifications.
+          </p>
+          <ul class="small text-muted ps-3 mb-0 d-flex flex-column gap-2">
+            <li>Grace periods determine post-expiry read/write cutoffs before suspension.</li>
+            <li>Keep MFA enforced in production environments for Super Admin compliance.</li>
+            <li>Verify SMTP sender domain before testing onboarding credential dispatch.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <div class="save-bar shadow-sm mt-4 p-3 rounded border d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="small text-muted">
+        <i class="pi pi-info-circle me-1" aria-hidden="true"></i>
+        Platform changes take effect immediately for active sessions.
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-secondary h-44-btn px-4"
+          (click)="loadSettings()"
+          [disabled]="saving"
+        >
+          Reset Changes
+        </button>
+        <button
+          type="submit"
+          class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2"
+          [disabled]="saving"
+        >
+          @if (saving) {
+            <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+          }
+          <span>{{ saving ? 'Saving...' : 'Save Platform Settings' }}</span>
+        </button>
+      </div>
+    </div>
+  </form>
+}

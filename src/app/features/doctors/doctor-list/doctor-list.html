@@ -1,0 +1,107 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Doctors</h1>
+    <p class="subtitle text-muted mb-0">Add doctors, set their fees and keep their records and history.</p>
+  </div>
+  @if (canManage) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="add()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Add Doctor</span>
+  </button>
+  }
+</div>
+
+<section class="patient-dash mb-4" aria-label="Doctor dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Doctor Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Added period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="docFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="docFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="docTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="docTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load doctors: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-users" aria-hidden="true"></i>
+      Doctor Records
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, ID, specialty or phone..." searchLabel="Search doctors" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterSpecialty" [options]="specialtyOptions()" [ngModel]="specialtyFilter" (ngModelChange)="onSpecialtyChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by specialty"></p-select>
+        <label for="filterSpecialty">{{ L.specialty }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterDocStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterDocStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="doctors()" [lazy]="true" [numbered]="true"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="doctors" label="Doctors table" [emptyMessage]="hasFilters ? 'No Doctors Found. Try a different search or period.' : 'No Doctors Found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-d let-i="index">
+        <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2">{{ initials(d.name) }}</span>
+              <button type="button" class="name-link" (click)="view(d)">{{ d.name }}</button>
+            </div>
+      </ng-template>
+      <ng-template hmsCell="code" let-d let-i="index"><span class="record-id">{{ d.code }}</span></ng-template>
+      <ng-template hmsCell="specialty" let-d let-i="index">{{ d.specialty }}</ng-template>
+      <ng-template hmsCell="opFee" let-d let-i="index"><span class="fees">₹ {{ d.opFee | number }}</span></ng-template>
+      <ng-template hmsCell="ipFee" let-d let-i="index"><span class="fees">₹ {{ d.ipFee | number }}</span></ng-template>
+      <ng-template hmsCell="status" let-d let-i="index"><span class="status status-pill" [class.active]="d.active" [class.inactive]="!d.active">{{ d.active ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="added" let-d let-i="index">{{ dateText(d.createdAtUtc) }}</ng-template>
+      <ng-template hmsCell="actions" let-d>
+            <div class="pt-btn-group">
+              <button type="button" class="pt-btn view" title="View doctor" aria-label="View doctor" (click)="view(d)">
+                <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+              </button>
+              @if (canManage) {
+              <button type="button" class="pt-btn edit" title="Edit doctor" aria-label="Edit doctor" (click)="edit(d)">
+                <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+              </button>
+              }
+            </div>
+          </ng-template>
+    </hms-data-table>
+  </div>
+</section>

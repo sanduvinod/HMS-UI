@@ -1,0 +1,204 @@
+
+<section class="patient-dash mb-4" aria-label="Memberships dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Memberships Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Sold period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="memFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="memFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="memTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="memTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <div class="summary-grid dash-cards dash-cards--3-2">
+    <div class="summary-card">
+      <div class="summary-icon blue"><i class="pi pi-id-card" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Total Memberships</span>
+        <strong>{{ members().totalAll | number }}<small>Issued</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon teal"><i class="pi pi-check-circle" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Active Subscriptions</span>
+        <strong>{{ active() | number }}<small>{{ periodText() }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card tip">
+      <div class="summary-icon sand"><i class="pi pi-clock" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Expiring Soon</span>
+        <strong>{{ members().expiringSoon | number }}<small>Within 30 days</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon purple"><i class="pi pi-wallet" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Fees Collected</span>
+        <strong>{{ members().revenue | currency: 'INR' : 'symbol' : '1.2-2' }}<small>{{ periodText() }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card gender-card">
+      <div class="summary-icon coral"><i class="pi pi-star" aria-hidden="true"></i></div>
+      <div class="gender-split">
+        <span class="stat-label">Plans &amp; status split</span>
+        <div class="gender-row">
+          <span class="g done"><i></i>Plans <b>{{ plans().totalAll | number }}</b></span>
+          <span class="g part"><i></i>Upcoming <b>{{ upcoming() | number }}</b></span>
+          <span class="g unpaid"><i></i>Ended <b>{{ expired() + cancelledCount() | number }}</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="alert alert-danger d-flex align-items-center justify-content-between mb-4" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+      <div><strong>Failed to load memberships:</strong> {{ error() }}</div>
+    </div>
+    <button type="button" class="btn btn-outline-danger btn-sm" (click)="refresh()">
+      <i class="pi pi-refresh me-1" aria-hidden="true"></i> Retry
+    </button>
+  </div>
+}
+
+<ul class="nav nav-pills flex-wrap mb-3 gap-2 mem-tabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" role="tab" [class.active]="onMembers()" [attr.aria-selected]="onMembers()" (click)="setTab('members')">
+      <i class="pi pi-id-card me-2" aria-hidden="true"></i>Memberships
+      <span class="mem-tab-count">{{ members().total | number }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" role="tab" [class.active]="!onMembers()" [attr.aria-selected]="!onMembers()" (click)="setTab('plans')">
+      <i class="pi pi-star me-2" aria-hidden="true"></i>Plans
+      <span class="mem-tab-count">{{ plans().totalAll | number }}</span>
+    </button>
+  </li>
+</ul>
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi" [class.pi-id-card]="onMembers()" [class.pi-star]="!onMembers()" aria-hidden="true"></i>
+      {{ onMembers() ? 'Member Directory' : 'Membership Plans' }}
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" [placeholder]="onMembers() ? 'Search patient, membership ID or plan...' : 'Search by plan name...'" searchLabel="Search memberships"
+    [hasFilters]="hasFilters" [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="memStatus" [options]="onMembers() ? memberStatusOptions : planStatusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="memStatus">Status</label>
+      </p-floatlabel>
+    </div>
+    @if (onMembers()) {
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="memPlanFilter" [options]="planOptions" [ngModel]="planFilter" (ngModelChange)="onPlanChange($event)"
+          optionLabel="label" optionValue="value" [filter]="planOptions.length > 6" filterBy="label" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by plan"></p-select>
+        <label for="memPlanFilter">Plan</label>
+      </p-floatlabel>
+    </div>
+    }
+  </hms-filter-bar>
+
+  @if (onMembers()) {
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="members().loading">
+    <hms-data-table class="patient-table" [columns]="memberColumns" [rows]="members().items" [lazy]="true" [numbered]="true" [total]="members().total" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="members().loading" noun="memberships" label="Memberships table"
+      [emptyMessage]="hasFilters ? 'No memberships found. Try a different search, status, plan or period.' : 'No memberships found. Purchase a membership to see the billing benefit here.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="patient" let-m let-n="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="n % 3 === 1" [class.peach]="n % 3 === 2"><i class="pi pi-id-card" aria-hidden="true"></i></span>
+          <span><b>{{ m.patientName }}</b> <small class="text-muted">{{ m.patientUhid }}</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="number" let-m>{{ m.membershipNumber }} <small class="text-muted">{{ m.planName }} · {{ m.discountPercent }}%</small></ng-template>
+      <ng-template hmsCell="end" let-m>{{ dateText(m.startDate) }} <small class="text-muted">to {{ dateText(m.endDate) }}</small></ng-template>
+      <ng-template hmsCell="fee" let-m><b>{{ m.fee | currency: 'INR' : 'symbol' : '1.2-2' }}</b> <small class="text-muted">{{ m.purchaseType }}@if (m.renewedFromNumber) { · {{ m.renewedFromNumber }} }</small></ng-template>
+      <ng-template hmsCell="status" let-m><span class="status" [attr.data-status]="status(m)">{{ status(m) }}</span></ng-template>
+      <ng-template hmsCell="actions" let-m>
+        <div class="pt-btn-group">
+          @if (canRenew(m)) {
+          <button type="button" class="pt-btn edit" title="Renew this membership" aria-label="Renew membership" (click)="renew.emit(m)">
+            <i class="pi pi-refresh" aria-hidden="true"></i><span class="pt-btn-text">Renew</span>
+          </button>
+          <button type="button" class="pt-btn cancel" title="Cancel this membership" aria-label="Cancel membership" (click)="cancel.emit(m)">
+            <i class="pi pi-ban" aria-hidden="true"></i><span class="pt-btn-text">Cancel</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="Membership history" aria-label="Membership history" (click)="historyOf.set(m)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+  } @else {
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="plans().loading">
+    <hms-data-table class="patient-table" [columns]="planColumns" [rows]="plans().items" [lazy]="true" [numbered]="true" [total]="plans().total" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="plans().loading" noun="plans" label="Membership plans table"
+      [emptyMessage]="hasFilters ? 'No plans found. Try a different search or status.' : 'No plans found. Create a plan to start selling memberships.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-p let-n="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="n % 3 === 1" [class.peach]="n % 3 === 2"><i class="pi pi-star" aria-hidden="true"></i></span>
+          <span><b>{{ p.name }}</b> <small class="text-muted plan-services">{{ p.services.join(', ') || 'No services selected' }}</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="months" let-p>{{ p.months }} months <small class="text-muted">{{ p.discountPercent }}% benefit</small></ng-template>
+      <ng-template hmsCell="fee" let-p>{{ p.purchaseFee | currency: 'INR' : 'symbol' : '1.2-2' }} <small class="text-muted">Renewal {{ p.renewalFee | currency: 'INR' : 'symbol' : '1.2-2' }}</small></ng-template>
+      <ng-template hmsCell="status" let-p><span class="status" [attr.data-status]="p.isActive ? 'Active' : 'Inactive'">{{ p.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-p>
+        <div class="pt-btn-group">
+          @if (canManagePlans) {
+          <button type="button" class="pt-btn edit" title="Edit this plan" aria-label="Edit plan" (click)="editPlan.emit(p)">
+            <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+          </button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+  <p class="text-muted small mt-3 mb-0">Editing a plan does not change memberships already sold; each purchase keeps the terms it was bought with.</p>
+  }
+</section>
+
+<p-dialog [visible]="!!historyOf()" (visibleChange)="!$event && historyOf.set(null)" [modal]="true" [draggable]="false"
+  [header]="'History · ' + (historyOf()?.membershipNumber ?? '')" [style]="{ width: '30rem', maxWidth: '96vw' }">
+  @if (historyOf(); as h) {
+  <p class="text-muted small mb-3">{{ h.patientName }} · {{ h.planName }}</p>
+  <ol class="timeline">
+    @for (e of timeline(h); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    }
+  </ol>
+  }
+</p-dialog>

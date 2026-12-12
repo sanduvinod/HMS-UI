@@ -1,0 +1,205 @@
+<main class="lonave-login-page">
+
+  <aside class="lonave-hero-pane">
+    <div class="lonave-hero-header">
+      <div class="lonave-brand-crest">
+        <img [src]="api.platformBranding.logoUrl || '/hospital-crest.svg'" [alt]="(api.platformBranding.platformName || 'Platform') + ' logo'" class="lonave-crest-img">
+      </div>
+      <div class="lonave-brand-text">
+        @if (api.platformBranding.platformName) {
+          <h2 class="lonave-brand-name">{{ api.platformBranding.platformName }}</h2>
+        }
+        @if (api.platformBranding.organizationName) {
+          <span class="lonave-brand-sub">{{ api.platformBranding.organizationName }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="lonave-hero-middle">
+      <h2 class="lonave-hero-headline">{{ api.platformBranding.heroHeadline || 'Next-generation cloud OS for hospitals and clinics.' }}</h2>
+      <p class="lonave-hero-description">{{ api.platformBranding.heroDescription || 'Enterprise multi-hospital platform delivering patient records, clinical workflows, diagnostics, inpatient beds, pharmacy, automated billing, and multi-tenant subscription management.' }}</p>
+    </div>
+
+    <div class="lonave-hero-footer">
+      <span>{{ brandingFooter }}</span>
+    </div>
+  </aside>
+
+  <section class="lonave-form-pane" aria-labelledby="loginTitle">
+    <div class="lonave-form-container">
+      @if (!api.profile) {
+        @if (!showForgotPassword) {
+          <h1 id="loginTitle" class="lonave-title">{{ isSuperAdminPortal ? 'Super Admin Sign in' : 'Hospital Sign in' }}</h1>
+          <p class="lonave-subtitle">{{ isSuperAdminPortal ? 'Platform administration console for SaaS management.' : 'Workspace sign in for hospital administrators and staff.' }}</p>
+          <div class="lonave-gold-line"></div>
+
+          @if (api.notice) { <p class="login-notice" role="status">{{api.notice}}</p> }
+
+          <form [formGroup]="signInForm" (ngSubmit)="signInSubmitted = true; signIn()" class="lonave-login-form" novalidate>
+            <div class="lonave-field">
+              <p-floatlabel variant="on">
+                <input
+                  pInputText
+                  id="usernameInput"
+                  formControlName="username"
+                  autocomplete="username"
+                  autofocus
+                  class="w-100 lonave-input"
+                  [class.ng-invalid]="(signInSubmitted || signInForm.controls.username.touched) && signInForm.controls.username.invalid"
+                  [class.ng-dirty]="signInSubmitted || signInForm.controls.username.touched"
+                />
+                <label for="usernameInput">Email or Username <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if ((signInSubmitted || signInForm.controls.username.touched) && signInForm.controls.username.hasError('required')) {
+                <small class="field-error text-danger d-block">Username or email is required.</small>
+              }
+            </div>
+
+            <div class="lonave-field">
+              <p-floatlabel variant="on">
+                <input
+                  pInputText
+                  id="passwordInput"
+                  formControlName="password"
+                  type="password"
+                  autocomplete="current-password"
+                  class="w-100 lonave-input"
+                  [class.ng-invalid]="(signInSubmitted || signInForm.controls.password.touched) && signInForm.controls.password.invalid"
+                  [class.ng-dirty]="signInSubmitted || signInForm.controls.password.touched"
+                />
+                <label for="passwordInput">Password <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              @if ((signInSubmitted || signInForm.controls.password.touched) && signInForm.controls.password.hasError('required')) {
+                <small class="field-error text-danger d-block">Password is required.</small>
+              }
+            </div>
+
+            @if (error) { <p class="login-error" role="alert">{{error}}</p> }
+
+            <button class="btn btn-primary h-44-btn w-100 lonave-submit d-inline-flex align-items-center justify-content-center gap-2" type="submit" [disabled]="busy || signInForm.invalid">
+              @if (busy) {
+                <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s" ariaLabel="Signing in" />
+                <span>Signing in…</span>
+              } @else {
+                <span>Sign in</span>
+              }
+            </button>
+
+            <div class="lonave-forgot">
+              <a routerLink="/forgot-password" class="lonave-forgot-link">Forgot password?</a>
+            </div>
+          </form>
+        } @else {
+          <h1 id="loginTitle" class="lonave-title">Reset password</h1>
+          <p class="lonave-subtitle">Enter your username or registered email to receive a temporary login password.</p>
+          <div class="lonave-gold-line"></div>
+
+          @if (forgotSuccess) {
+            <div class="login-success-box" role="status">
+              <span class="login-success-icon">&#10003;</span>
+              <p class="login-success-msg">{{forgotSuccess}}</p>
+            </div>
+            <button class="btn btn-primary h-44-btn w-100 lonave-submit" type="button" (click)="closeForgotPassword()">
+              Back to sign in
+            </button>
+          } @else {
+            <form [formGroup]="forgotForm" (ngSubmit)="forgotSubmitted = true; sendPasswordReset()" class="lonave-login-form" novalidate>
+              <div class="lonave-field">
+                <p-floatlabel variant="on">
+                  <input
+                    pInputText
+                    id="forgotIdentifierInput"
+                    formControlName="forgotIdentifier"
+                    autofocus
+                    class="w-100 lonave-input"
+                    [class.ng-invalid]="(forgotSubmitted || forgotForm.controls.forgotIdentifier.touched) && forgotForm.controls.forgotIdentifier.invalid"
+                    [class.ng-dirty]="forgotSubmitted || forgotForm.controls.forgotIdentifier.touched"
+                  />
+                  <label for="forgotIdentifierInput">Email or Username <span class="text-danger">*</span></label>
+                </p-floatlabel>
+                @if ((forgotSubmitted || forgotForm.controls.forgotIdentifier.touched) && forgotForm.controls.forgotIdentifier.hasError('required')) {
+                  <small class="field-error text-danger d-block">Username or registered email is required.</small>
+                }
+              </div>
+
+              @if (forgotError) { <p class="login-error" role="alert">{{forgotError}}</p> }
+
+              <button class="btn btn-primary h-44-btn w-100 lonave-submit d-inline-flex align-items-center justify-content-center gap-2" type="submit" [disabled]="busy || !forgotIdentifier.trim()">
+                @if (busy) {
+                  <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s" ariaLabel="Resetting password" />
+                  <span>Resetting password…</span>
+                } @else {
+                  <span>Reset password</span>
+                }
+              </button>
+
+              <div class="lonave-forgot">
+                <button class="btn btn-link btn-sm text-decoration-none" type="button" (click)="closeForgotPassword()">Back to sign in</button>
+              </div>
+            </form>
+          }
+        }
+      } @else if (api.profile.mustChangePassword) {
+        <h1 id="loginTitle" class="lonave-title">Set a new password</h1>
+        <p class="lonave-subtitle">Welcome, {{api.profile.username}}. Replace the temporary password before you continue.</p>
+        <div class="lonave-gold-line"></div>
+
+        <form [formGroup]="changeForm" (ngSubmit)="changeSubmitted = true; change()" class="lonave-login-form" novalidate>
+          <div class="lonave-field">
+            <p-floatlabel variant="on">
+              <input pInputText id="tempPasswordInput" formControlName="current" type="password" autocomplete="current-password" class="w-100 lonave-input" />
+              <label for="tempPasswordInput">Temporary password <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if ((changeSubmitted || changeForm.controls.current.touched) && changeForm.controls.current.hasError('required')) {
+              <small class="field-error text-danger d-block">Temporary password is required.</small>
+            }
+          </div>
+          <div class="lonave-field">
+            <p-floatlabel variant="on">
+              <input pInputText id="newLoginPasswordInput" formControlName="next" type="password" autocomplete="new-password" class="w-100 lonave-input" />
+              <label for="newLoginPasswordInput">New password <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (next && passwordIssue(next)) { <small class="field-error text-danger d-block">{{ passwordIssue(next) }}</small> } @else if (!next) { <small class="text-muted d-block">{{ passwordHint }}</small> }
+          </div>
+          <div class="lonave-field">
+            <p-floatlabel variant="on">
+              <input pInputText id="repeatPasswordInput" formControlName="repeat" type="password" autocomplete="new-password" class="w-100 lonave-input" />
+              <label for="repeatPasswordInput">Repeat new password <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (repeat && repeat !== next) { <small class="field-error text-danger d-block">The two new passwords do not match.</small> }
+          </div>
+          @if (error) { <p class="login-error" role="alert">{{error}}</p> }
+          <button class="btn btn-primary h-44-btn w-100 lonave-submit d-inline-flex align-items-center justify-content-center gap-2" type="submit" [disabled]="busy || !current || next.length < 8 || next !== repeat">
+            @if (busy) {
+              <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s" ariaLabel="Saving" />
+              <span>Saving…</span>
+            } @else {
+              <span>Save and continue</span>
+            }
+          </button>
+          <div class="lonave-forgot">
+            <button class="btn btn-link btn-sm text-decoration-none" type="button" (click)="api.signOut()">Sign out</button>
+          </div>
+        </form>
+      } @else if (api.subscriptionExpired) {
+        <h1 id="loginTitle" class="lonave-title">Subscription expired</h1>
+        <p class="lonave-subtitle">The subscription for <b>{{api.profile.hospital?.name}}</b> has expired{{api.profile.subscription?.endDateUtc ? ' on ' + day(api.profile.subscription!.endDateUtc!) : ''}}.</p>
+        <div class="lonave-gold-line"></div>
+        <p class="login-sub">Your records are kept safely. Contact support to renew; access returns as soon as the renewal is recorded.</p>
+        <button class="btn btn-primary h-44-btn w-100 lonave-submit" type="button" (click)="recheck()" [disabled]="busy">{{busy ? 'Checking…' : 'Check again'}}</button>
+        @if (error) { <p class="login-error" role="alert">{{error}}</p> }
+        <div class="lonave-forgot">
+          <button class="btn btn-link btn-sm text-decoration-none" type="button" (click)="api.signOut()">Sign out</button>
+        </div>
+      } @else {
+        <h1 id="loginTitle" class="lonave-title">Already signed in</h1>
+        <p class="lonave-subtitle">Signed in as <b>{{ api.profile.username }}</b>.</p>
+        <div class="lonave-gold-line"></div>
+        <button class="btn btn-primary h-44-btn w-100 lonave-submit" type="button" (click)="continueIfReady()">Continue to workspace</button>
+        <div class="lonave-forgot">
+          <button class="btn btn-link btn-sm text-decoration-none" type="button" (click)="api.signOut()">Sign out</button>
+        </div>
+      }
+    </div>
+  </section>
+</main>

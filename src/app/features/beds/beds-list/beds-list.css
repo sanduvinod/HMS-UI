@@ -1,0 +1,5 @@
+
+.status[data-status='Available'] { background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success); }
+.status[data-status='Occupied'] { background: var(--kpi-blue-soft); border-color: var(--info-border); color: var(--kpi-blue); }
+.status[data-status='Cleaning required'] { background: #fff7e6; border-color: #f3d99b; color: #9a6700; }
+.status[data-status='Out of service'] { background: var(--kpi-rose-soft); border-color: var(--danger-border, #f5b5b5); color: var(--kpi-rose); }

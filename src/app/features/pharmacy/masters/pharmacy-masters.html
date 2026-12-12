@@ -1,0 +1,248 @@
+
+<section class="patient-dash mb-4" aria-label="Pharmacy catalogue dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-chart-bar" aria-hidden="true"></i><span>Catalogue Dashboard</span></div>
+  </div>
+  <hms-kpi-grid [items]="kpis()" label="Catalogue figures" />
+</section>
+
+<ul class="nav nav-pills flex-wrap mb-3 gap-2 pm-tabs" role="tablist">
+  @for (k of kinds; track k) {
+  <li class="nav-item" role="presentation">
+    <button type="button" class="nav-link" role="tab" [class.active]="kind() === k" [attr.aria-selected]="kind() === k" (click)="setKind(k)">
+      <i class="pi me-2" [class]="titles[k].icon" aria-hidden="true"></i>{{ titles[k].tab }}
+      <span class="pm-tab-count">{{ slices[k]().totalAll | number }}</span>
+    </button>
+  </li>
+  }
+</ul>
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi" [class]="titles[kind()].icon" aria-hidden="true"></i>{{ titles[kind()].heading }}</span>
+    <span class="d-flex align-items-center gap-2">
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      @if (canManage) {
+      <button type="button" class="btn btn-primary h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="openForm(kind(), null)">
+        <i class="pi pi-plus" aria-hidden="true"></i><span>{{ titles[kind()].add }}</span>
+      </button>
+      }
+    </span>
+  </div>
+
+  <hms-filter-bar [search]="search" [placeholder]="titles[kind()].search" searchLabel="Search" [hasFilters]="hasFilters" [busy]="slice().loading"
+    [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    @if (kind() === 'medicines') {
+    <div class="col-6 col-lg-2">
+      <app-lookup-select inputId="pmFMajor" label="Major category" kind="major" [ngModel]="majorFilter" (ngModelChange)="onMajorFilter($event)" emptyText="No Major categories yet." />
+    </div>
+    <div class="col-6 col-lg-2">
+      <app-lookup-select inputId="pmFMinor" label="Minor category" kind="minor" [parentId]="majorFilter" [needsParent]="true" [ngModel]="minorFilter" (ngModelChange)="onMinorFilter($event)" emptyText="No Minor categories under this Major category." />
+    </div>
+    <div class="col-6 col-lg-2">
+      <app-lookup-select inputId="pmFMaker" label="Manufacturer" kind="manufacturer" [ngModel]="manufacturerFilter" (ngModelChange)="onManufacturerFilter($event)" emptyText="No manufacturers yet." />
+    </div>
+    }
+    @if (kind() === 'categories') {
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="pmLevel" [options]="levelOptions" [ngModel]="levelFilter" (ngModelChange)="onLevel($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by level"></p-select>
+        <label for="pmLevel">Level</label>
+      </p-floatlabel>
+    </div>
+    }
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="pmStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="pmStatus">Status</label>
+      </p-floatlabel>
+    </div>
+
+  </hms-filter-bar>
+
+  @if (slice().error) { <hms-state-block class="d-block mb-3" kind="error" [message]="slice().error!" (retry)="refresh()" /> }
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="slice().loading">
+    <hms-data-table class="patient-table" [columns]="columns()" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="slice().total" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="slice().loading" [noun]="titles[kind()].tab.toLowerCase()" [label]="titles[kind()].heading + ' table'"
+      [emptyMessage]="hasFilters ? 'No ' + titles[kind()].tab.toLowerCase() + ' found. Try a different search or filter.' : (canManage ? 'No ' + titles[kind()].tab.toLowerCase() + ' found. Use &quot;' + titles[kind()].add + '&quot; to add the first one.' : 'Nothing has been added yet.')"
+      (page)="onPage($event)">
+
+      <ng-template hmsCell="m_name" let-r><b>{{ asMedicine(r).name }}</b> <small class="text-muted">{{ asMedicine(r).medicineCode }}@if (asMedicine(r).genericName) { · {{ asMedicine(r).genericName }} }</small></ng-template>
+      <ng-template hmsCell="m_cat" let-r>@if (asMedicine(r).majorCategoryName) { {{ asMedicine(r).majorCategoryName }} <small class="text-muted">{{ asMedicine(r).minorCategoryName || 'No Minor category' }}</small> } @else { <span class="text-muted">Not set</span> }</ng-template>
+      <ng-template hmsCell="m_maker" let-r>{{ asMedicine(r).manufacturer || '—' }}</ng-template>
+      <ng-template hmsCell="m_loc" let-r>@if (asMedicine(r).storageLabel) { <i class="pi pi-map-marker me-1 text-muted" aria-hidden="true"></i>{{ asMedicine(r).storageLabel }} } @else { <span class="text-muted">Not set</span> }</ng-template>
+      <ng-template hmsCell="m_form" let-r>{{ asMedicine(r).form }} <small class="text-muted">per {{ asMedicine(r).unit }}</small></ng-template>
+
+      <ng-template hmsCell="c_name" let-r><b>{{ asCategory(r).name }}</b>@if (asCategory(r).description) { <small class="text-muted"> {{ asCategory(r).description }}</small> }</ng-template>
+      <ng-template hmsCell="c_level" let-r><span class="status" [attr.data-status]="asCategory(r).level === 'Major' ? 'Active' : 'Upcoming'">{{ asCategory(r).level }}</span></ng-template>
+      <ng-template hmsCell="c_under" let-r>{{ asCategory(r).parentName || '—' }}</ng-template>
+      <ng-template hmsCell="c_used" let-r>{{ asCategory(r).medicineCount | number }} medicines@if (asCategory(r).level === 'Major') { <small class="text-muted"> {{ asCategory(r).minorCount | number }} Minor {{ asCategory(r).minorCount === 1 ? 'category' : 'categories' }}</small> }</ng-template>
+
+      <ng-template hmsCell="f_name" let-r><b>{{ asManufacturer(r).name }}</b>@if (asManufacturer(r).address) { <small class="text-muted"> {{ asManufacturer(r).address }}</small> }</ng-template>
+      <ng-template hmsCell="f_contact" let-r>{{ asManufacturer(r).contactPerson || '—' }}</ng-template>
+      <ng-template hmsCell="f_phone" let-r>{{ asManufacturer(r).phone || '—' }}</ng-template>
+      <ng-template hmsCell="f_count" let-r>{{ asManufacturer(r).medicineCount | number }}</ng-template>
+
+      <ng-template hmsCell="s_name" let-r><b>{{ asSupplier(r).name }}</b> <small class="text-muted">{{ asSupplier(r).email || asSupplier(r).address || '' }}</small></ng-template>
+      <ng-template hmsCell="s_contact" let-r>{{ asSupplier(r).contactPerson || '—' }} <small class="text-muted">{{ asSupplier(r).phone || '' }}</small></ng-template>
+      <ng-template hmsCell="s_gst" let-r>{{ asSupplier(r).gstNumber || '—' }} <small class="text-muted">{{ asSupplier(r).drugLicenceNumber || '' }}</small></ng-template>
+
+      <ng-template hmsCell="status" let-r><span class="status" [attr.data-status]="r.isActive ? 'Active' : 'Inactive'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          @if (canManage) {
+          <button type="button" class="pt-btn edit" title="Edit" [attr.aria-label]="'Edit ' + titles[kind()].one" (click)="openForm(kind(), r)">
+            <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+          </button>
+          @if (kind() !== 'medicines') {
+          <button type="button" class="pt-btn cancel" title="Delete" [attr.aria-label]="'Delete ' + titles[kind()].one" (click)="remove(kind(), r)">
+            <i class="pi pi-trash" aria-hidden="true"></i><span class="pt-btn-text">Delete</span>
+          </button>
+          }
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+  <p class="text-muted small mt-3 mb-0">
+    @switch (kind()) {
+      @case ('medicines') { Everything here is entered by hand. Where a medicine is kept (floor, rack, box) is shown while dispensing so it can be found quickly. }
+      @case ('categories') { A Minor category always sits under one Major category. A category that medicines use cannot be deleted; make it inactive instead. }
+      @case ('manufacturers') { Renaming a manufacturer updates the medicines that use it. }
+      @case ('suppliers') { Suppliers are who the pharmacy buys stock from. }
+    }
+  </p>
+</section>
+
+<p-dialog [visible]="!!dialog()" (visibleChange)="!$event && closeDialog()" [modal]="true" [draggable]="false" [closable]="!saving()" [closeOnEscape]="!saving()"
+  [header]="dialogTitle" [style]="{ width: '46rem', maxWidth: '96vw' }" styleClass="pm-dialog">
+  @if (dialog(); as d) {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate id="pmForm">
+    <div class="row g-3">
+      @switch (d.kind) {
+        @case ('medicines') {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmName" pInputText formControlName="name" maxlength="200" class="w-100" [class.ng-invalid]="bad('name')" [class.ng-dirty]="bad('name')"><label for="pmName">Medicine name <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmGeneric" pInputText formControlName="genericName" maxlength="200" class="w-100"><label for="pmGeneric">Generic name</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><p-select inputId="pmForm1" [options]="forms" formControlName="form" [editable]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmForm1">Form <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><p-select inputId="pmUnit" [options]="units" formControlName="unit" [editable]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmUnit">Unit <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><p-select inputId="pmSched" [options]="schedules" formControlName="drugSchedule" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmSched">Drug schedule</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <app-lookup-select inputId="pmMajor" label="Major category" kind="major" formControlName="majorCategoryId" [selectedLabel]="$any(d.row)?.majorCategoryName" (ngModelChange)="onFormMajor($event)" emptyText="No Major categories yet. Add one in Categories." />
+          </div>
+          <div class="col-12 col-md-6">
+            <app-lookup-select inputId="pmMinor" label="Minor category" kind="minor" formControlName="minorCategoryId" [parentId]="formMajor()" [needsParent]="true" [selectedLabel]="$any(d.row)?.minorCategoryName" emptyText="No Minor categories under this Major category." />
+          </div>
+          <div class="col-12">
+            <app-lookup-select inputId="pmMaker" label="Manufacturer" kind="manufacturer" formControlName="manufacturerId" [selectedLabel]="$any(d.row)?.manufacturer" emptyText="No manufacturers yet. Add one in Manufacturers." />
+          </div>
+          <div class="col-12"><div class="pm-group-title"><i class="pi pi-map-marker" aria-hidden="true"></i> Where it is kept</div></div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><input id="pmFloor" pInputText formControlName="storageFloor" maxlength="40" class="w-100"><label for="pmFloor">Floor</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><input id="pmRack" pInputText formControlName="storageRack" maxlength="40" class="w-100"><label for="pmRack">Rack / shelf</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><input id="pmBox" pInputText formControlName="storageBox" maxlength="40" class="w-100"><label for="pmBox">Box</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmReorder" pInputText type="number" min="0" step="1" formControlName="reorderLevel" class="w-100" [class.ng-invalid]="bad('reorderLevel')" [class.ng-dirty]="bad('reorderLevel')"><label for="pmReorder">Reorder level <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          @if (d.row) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><p-select inputId="pmActive" [options]="[{ l: 'Active', v: true }, { l: 'Inactive', v: false }]" formControlName="isActive" optionLabel="l" optionValue="v" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmActive">Status</label></p-floatlabel>
+          </div>
+          }
+        }
+        @case ('categories') {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><p-select inputId="pmCatLevel" [options]="categoryLevels" formControlName="level" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" (onChange)="onLevelChange($event.value)"></p-select><label for="pmCatLevel">Level</label></p-floatlabel>
+          </div>
+          @if (isMinor()) {
+          <div class="col-12 col-md-6">
+            <app-lookup-select inputId="pmCatParent" label="Under Major category" kind="major" formControlName="parentCategoryId" [required]="true" [invalid]="bad('parentCategoryId')" [selectedLabel]="$any(d.row)?.parentName" emptyText="No Major categories yet. Add a Major category first." />
+          </div>
+          }
+          <div class="col-12" [class.col-md-6]="!isMinor()">
+            <p-floatlabel variant="on"><input id="pmCatName" pInputText formControlName="name" maxlength="100" class="w-100" [class.ng-invalid]="bad('name')" [class.ng-dirty]="bad('name')"><label for="pmCatName">{{ isMinor() ? 'Minor' : 'Major' }} category name <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12">
+            <p-floatlabel variant="on"><textarea id="pmCatDesc" pTextarea formControlName="description" rows="2" maxlength="300" class="w-100"></textarea><label for="pmCatDesc">Description</label></p-floatlabel>
+          </div>
+          @if (d.row) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><p-select inputId="pmCatActive" [options]="[{ l: 'Active', v: true }, { l: 'Inactive', v: false }]" formControlName="isActive" optionLabel="l" optionValue="v" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmCatActive">Status</label></p-floatlabel>
+          </div>
+          }
+        }
+        @case ('manufacturers') {
+          <div class="col-12">
+            <p-floatlabel variant="on"><input id="pmMfName" pInputText formControlName="name" maxlength="150" class="w-100" [class.ng-invalid]="bad('name')" [class.ng-dirty]="bad('name')"><label for="pmMfName">Manufacturer name <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmMfContact" pInputText formControlName="contactPerson" maxlength="100" class="w-100"><label for="pmMfContact">Contact person</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmMfPhone" pInputText formControlName="phone" maxlength="30" class="w-100" [class.ng-invalid]="bad('phone')" [class.ng-dirty]="bad('phone')"><label for="pmMfPhone">Phone</label></p-floatlabel>
+          </div>
+          <div class="col-12">
+            <p-floatlabel variant="on"><textarea id="pmMfAddr" pTextarea formControlName="address" rows="2" maxlength="300" class="w-100"></textarea><label for="pmMfAddr">Address</label></p-floatlabel>
+          </div>
+          @if (d.row) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><p-select inputId="pmMfActive" [options]="[{ l: 'Active', v: true }, { l: 'Inactive', v: false }]" formControlName="isActive" optionLabel="l" optionValue="v" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmMfActive">Status</label></p-floatlabel>
+          </div>
+          }
+        }
+        @case ('suppliers') {
+          <div class="col-12">
+            <p-floatlabel variant="on"><input id="pmSpName" pInputText formControlName="name" maxlength="150" class="w-100" [class.ng-invalid]="bad('name')" [class.ng-dirty]="bad('name')"><label for="pmSpName">Supplier / vendor name <span class="text-danger">*</span></label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmSpContact" pInputText formControlName="contactPerson" maxlength="100" class="w-100"><label for="pmSpContact">Contact person</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmSpPhone" pInputText formControlName="phone" maxlength="30" class="w-100" [class.ng-invalid]="bad('phone')" [class.ng-dirty]="bad('phone')"><label for="pmSpPhone">Phone</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmSpEmail" pInputText formControlName="email" maxlength="150" class="w-100" [class.ng-invalid]="bad('email')" [class.ng-dirty]="bad('email')"><label for="pmSpEmail">Email</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmSpGst" pInputText formControlName="gstNumber" maxlength="30" class="w-100"><label for="pmSpGst">GST number</label></p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><input id="pmSpLic" pInputText formControlName="drugLicenceNumber" maxlength="50" class="w-100"><label for="pmSpLic">Drug licence number</label></p-floatlabel>
+          </div>
+          <div class="col-12">
+            <p-floatlabel variant="on"><textarea id="pmSpAddr" pTextarea formControlName="address" rows="2" maxlength="300" class="w-100"></textarea><label for="pmSpAddr">Address</label></p-floatlabel>
+          </div>
+          @if (d.row) {
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on"><p-select inputId="pmSpActive" [options]="[{ l: 'Active', v: true }, { l: 'Inactive', v: false }]" formControlName="isActive" optionLabel="l" optionValue="v" appendTo="body" styleClass="w-100 h-44-select"></p-select><label for="pmSpActive">Status</label></p-floatlabel>
+          </div>
+          }
+        }
+      }
+    </div>
+    @if (formError()) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ formError() }}</div> }
+  </form>
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-secondary h-44-btn px-4" [disabled]="saving()" (click)="closeDialog()">Cancel</button>
+    <button type="submit" form="pmForm" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving()">
+      @if (saving()) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+      <span>{{ dialog()?.row ? 'Save changes' : 'Save' }}</span>
+    </button>
+  </ng-template>
+</p-dialog>

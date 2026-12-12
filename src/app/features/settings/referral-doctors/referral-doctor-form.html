@@ -1,0 +1,243 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <h1 class="h2 mb-1">{{ title() }}</h1>
+    <p class="subtitle text-muted mb-0">Enter the referral doctor's details, shares, identity, bank details and documents.</p>
+  </div>
+</div>
+
+@if (loadError()) {
+<div class="alert alert-danger mb-4" role="alert"><strong>Referral doctor could not be loaded:</strong> {{ loadError() }}</div>
+} @else if (loading()) {
+<p-skeleton width="100%" height="12rem" styleClass="mb-3"></p-skeleton>
+} @else {
+@if (saveError()) {
+<div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+  <i class="pi pi-exclamation-circle fs-4 me-2" aria-hidden="true"></i>
+  <div><strong>Referral doctor could not be saved:</strong> {{ saveError() }}</div>
+</div>
+}
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="registration-layout">
+    <div class="form-sections">
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+            <span class="section-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Registration Details</h2>
+              <p class="text-muted small mb-0">Registration name, phone number and description.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-5">
+          <p-floatlabel variant="on">
+            <input id="refName" pInputText class="w-100" formControlName="name" maxlength="150" autocomplete="off"
+              [class.ng-invalid]="err('name')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refName">{{ L.name }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('name'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-3">
+          <p-floatlabel variant="on">
+            <input id="refPhone" pInputText class="w-100" formControlName="phone" maxlength="10" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('phone')" [class.ng-dirty]="submitted" />
+            <label for="refPhone">{{ L.phone }}</label>
+          </p-floatlabel>
+          @if (err('phone'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12">
+          <p-floatlabel variant="on">
+            <textarea id="refNotes" pTextarea class="w-100" rows="3" maxlength="500" formControlName="notes"></textarea>
+            <label for="refNotes">{{ L.notes }}</label>
+          </p-floatlabel>
+        </div>
+        @if (editingId) {
+        <div class="col-12 d-flex align-items-center gap-2">
+          <p-toggleswitch inputId="refActive" formControlName="isActive" />
+          <label for="refActive" class="mb-0">Active (offered when registering patients)</label>
+        </div>
+        }
+
+        </div>
+      </section>
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">02</span>
+            <span class="section-icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Fees &amp; Shares</h2>
+              <p class="text-muted small mb-0">OP and IP consultation share and amount, for the referral doctor and for the hospital.</p>
+            </div>
+          </div>
+          
+        </div>
+        <div class="row g-3">
+        @for (r of feeRows; track r.key) {
+        <div class="col-12"><h3 class="h6 fw-semibold mb-0">{{ r.title }}</h3></div>
+        <div class="col-12 col-md-3">
+          <p-floatlabel variant="on">
+            <input [id]="'ref-' + r.key + '-share'" pInputText class="w-100" [formControlName]="r.share" type="number" min="0" max="100" step="0.01"
+              [class.ng-invalid]="err(r.share)" [class.ng-dirty]="submitted" />
+            <label [for]="'ref-' + r.key + '-share'">{{ r.key.toUpperCase() }} Consultation Share (%)</label>
+          </p-floatlabel>
+          @if (err(r.share); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-3">
+          <p-floatlabel variant="on">
+            <input [id]="'ref-' + r.key + '-amount'" pInputText class="w-100" [formControlName]="r.amount" type="number" min="0" step="0.01"
+              [class.ng-invalid]="err(r.amount)" [class.ng-dirty]="submitted" />
+            <label [for]="'ref-' + r.key + '-amount'">{{ r.key.toUpperCase() }} Consultation Amount (₹)</label>
+          </p-floatlabel>
+          @if (err(r.amount); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-3">
+          <p-floatlabel variant="on">
+            <input [id]="'ref-' + r.key + '-hshare'" pInputText class="w-100" [formControlName]="r.hospShare" type="number" min="0" max="100" step="0.01"
+              [class.ng-invalid]="err(r.hospShare)" [class.ng-dirty]="submitted" />
+            <label [for]="'ref-' + r.key + '-hshare'">{{ r.key.toUpperCase() }} Hospital Share (%)</label>
+          </p-floatlabel>
+          @if (err(r.hospShare); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-3">
+          <p-floatlabel variant="on">
+            <input [id]="'ref-' + r.key + '-hamount'" pInputText class="w-100" [formControlName]="r.hospAmount" type="number" min="0" step="0.01"
+              [class.ng-invalid]="err(r.hospAmount)" [class.ng-dirty]="submitted" />
+            <label [for]="'ref-' + r.key + '-hamount'">{{ r.key.toUpperCase() }} Hospital Amount (₹)</label>
+          </p-floatlabel>
+          @if (err(r.hospAmount); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        }
+
+        </div>
+      </section>
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">03</span>
+            <span class="section-icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Service-wise Share / Referral Percentage</h2>
+              <p class="text-muted small mb-0">Referral share for each kind of service, separately for OP and IP.</p>
+            </div>
+          </div>
+          
+        </div>
+        <div class="row g-3">
+        <div class="col-12"><h3 class="h6 fw-semibold mb-0">Service-wise Referral Share (%)</h3>
+          <p class="text-muted small mb-0">Optional. The consultation shares are set above.</p></div>
+        <div class="col-12">
+          <div class="row g-2 small text-muted fw-semibold d-none d-md-flex mb-1">
+            <div class="col-md-4">Service</div><div class="col-md-4">OP Share (%)</div><div class="col-md-4">IP Share (%)</div>
+          </div>
+          @for (sr of serviceRows; track sr.label) {
+          <div class="row g-2 align-items-start mb-2">
+            <div class="col-12 col-md-4 pt-md-2">{{ sr.label }}</div>
+            <div class="col-6 col-md-4">
+              <input pInputText class="w-100" type="number" min="0" max="100" step="0.01" [formControlName]="sr.op" [attr.aria-label]="sr.label + ' OP Share %'"
+                [readOnly]="sr.fixed" [attr.tabindex]="sr.fixed ? -1 : null" [class.ng-invalid]="err(sr.op)" [class.ng-dirty]="submitted" />
+              @if (err(sr.op); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+            </div>
+            <div class="col-6 col-md-4">
+              <input pInputText class="w-100" type="number" min="0" max="100" step="0.01" [formControlName]="sr.ip" [attr.aria-label]="sr.label + ' IP Share %'"
+                [readOnly]="sr.fixed" [attr.tabindex]="sr.fixed ? -1 : null" [class.ng-invalid]="err(sr.ip)" [class.ng-dirty]="submitted" />
+              @if (err(sr.ip); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+            </div>
+          </div>
+          }
+        </div>
+
+        </div>
+      </section>
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">04</span>
+            <span class="section-icon"><i class="pi pi-id-card" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Identity &amp; Bank Details</h2>
+              <p class="text-muted small mb-0">Used for payouts. All five fields are required.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input id="refAadhaar" pInputText class="w-100" formControlName="aadhaar" maxlength="12" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('aadhaar')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refAadhaar">Aadhaar Number <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('aadhaar'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input id="refPan" pInputText class="w-100 text-uppercase" formControlName="pan" maxlength="10" autocomplete="off"
+              [class.ng-invalid]="err('pan')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refPan">PAN Card Number <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('pan'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="refBankName" pInputText class="w-100" formControlName="bankName" maxlength="100" autocomplete="off"
+              [class.ng-invalid]="err('bankName')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refBankName">Bank Name <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankName'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="refBankAccount" pInputText class="w-100" formControlName="bankAccount" maxlength="18" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('bankAccount')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refBankAccount">Bank Account Number <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankAccount'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="refIfsc" pInputText class="w-100 text-uppercase" formControlName="bankIfsc" maxlength="11" autocomplete="off"
+              [class.ng-invalid]="err('bankIfsc')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="refIfsc">IFSC Code <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankIfsc'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+
+        </div>
+      </section>
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">05</span>
+            <span class="section-icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Documents</h2>
+              <p class="text-muted small mb-0">Certificates and bank details, PDF or image files.</p>
+            </div>
+          </div>
+          
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <app-file-upload-field label="Certificates" inputId="refCertificates" folder="certificates/referral-doctors" [keys]="certificates()"
+            (keysChange)="setFiles('certificates', $event)" (uploadingChange)="uploading.set($event)" />
+        </div>
+        <div class="col-12 col-md-6">
+          <app-file-upload-field label="Bank Details" inputId="refBankDetails" folder="bank-details/referral-doctors" [keys]="bankDocs()"
+            (keysChange)="setFiles('bankDocs', $event)" (uploadingChange)="uploading.set($event)" />
+        </div>
+
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="d-flex gap-2 justify-content-end mb-4">
+    <button type="button" class="btn btn-action btn-cancel" (click)="cancel()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" class="btn btn-action btn-save" [disabled]="saving() || uploading()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ editingId ? 'Save Changes' : 'Register Referral Doctor' }}</span></button>
+  </div>
+</form>
+}

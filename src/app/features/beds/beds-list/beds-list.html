@@ -1,0 +1,228 @@
+<hms-page-header title="Admissions &amp; Beds" subtitle="Every bed in the hospital: its ward, daily rate, status and current patient, with the full history of each bed." icon="pi-building">
+  @if (canCreate) {
+  <button type="button" class="btn btn-secondary btn-action register-btn" (click)="openCreate()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>Create Bed</span>
+  </button>
+  }
+</hms-page-header>
+
+<section class="patient-dash mb-4" aria-label="Beds dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Beds Dashboard</span>
+    </div>
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Beds figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load beds: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-th-large" aria-hidden="true"></i>
+      Beds
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by bed, ward, room or patient..." searchLabel="Search beds" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterBedWard" [options]="wardOptions()" [ngModel]="wardFilter" (ngModelChange)="onWardChange($event)"
+          optionLabel="label" optionValue="value" [filter]="wards().length > 6" styleClass="w-100 h-44-select" aria-label="Filter by ward"></p-select>
+        <label for="filterBedWard">{{ L.ward }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterBedStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterBedStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="beds()" [lazy]="true" [numbered]="true"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="beds" label="Beds table" [emptyMessage]="hasFilters ? 'No beds match these filters.' : 'No beds yet.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="number" let-b let-i="index">
+        <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-th-large" aria-hidden="true"></i></span>
+              <span><b class="text-nowrap">{{ b.number }}</b>@if (b.room) { <small class="text-muted d-block">Room {{ b.room }}</small> }</span>
+            </div>
+      </ng-template>
+      <ng-template hmsCell="ward" let-b let-i="index">{{ b.ward }}</ng-template>
+      <ng-template hmsCell="rate" let-b let-i="index"><span class="fees">₹ {{ b.rate | number:'1.2-2' }}</span><small class="text-muted d-block">per day</small></ng-template>
+      <ng-template hmsCell="status" let-b let-i="index"><span class="status status-pill" [attr.data-status]="b.status">{{ b.status }}</span></ng-template>
+      <ng-template hmsCell="c4" let-b let-i="index">
+        @if (b.patientName) {
+            {{ b.patientName }}@if (b.admissionNumber) { <small class="text-muted d-block">{{ b.admissionNumber }}</small> }
+            } @else { <span class="text-muted">—</span> }
+      </ng-template>
+      <ng-template hmsCell="actions" let-b>
+            <div class="pt-btn-group">
+              @if (b.status === 'Available') {
+                @if (canAdmit) {
+                <button type="button" class="pt-btn edit" title="Assign patient" aria-label="Assign patient to bed {{ b.number }}" (click)="admit(b)">
+                  <i class="pi pi-user-plus" aria-hidden="true"></i><span class="pt-btn-text">Assign</span>
+                </button>
+                }
+                @if (canChangeStatus) {
+                <button type="button" class="pt-btn services" title="Take out of service" aria-label="Take bed {{ b.number }} out of service" (click)="outOfService(b)">
+                  <i class="pi pi-ban" aria-hidden="true"></i><span class="pt-btn-text">Out of service</span>
+                </button>
+                }
+              } @else if (b.status === 'Occupied') {
+                @if (canOpenBill && b.admissionId) {
+                <button type="button" class="pt-btn edit" title="Open this patient's IP bill" aria-label="Open the IP bill of bed {{ b.number }}" (click)="viewAdmission(b)">
+                  <i class="pi pi-receipt" aria-hidden="true"></i><span class="pt-btn-text">IP Bill</span>
+                </button>
+                }
+                @if (canTransfer && b.admissionId) {
+                <button type="button" class="pt-btn services" title="Transfer patient to another bed" aria-label="Transfer patient from bed {{ b.number }}" (click)="openTransfer(b)">
+                  <i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i><span class="pt-btn-text">Transfer</span>
+                </button>
+                }
+              } @else if (b.status === 'Cleaning required') {
+                @if (canHousekeeping) {
+                <button type="button" class="pt-btn edit" title="Open housekeeping" aria-label="Open housekeeping for bed {{ b.number }}" (click)="housekeeping(b)">
+                  <i class="pi pi-sparkles" aria-hidden="true"></i><span class="pt-btn-text">Housekeeping</span>
+                </button>
+                }
+              } @else if (canChangeStatus) {
+                <button type="button" class="pt-btn edit" title="Return to service" aria-label="Return bed {{ b.number }} to service" (click)="returnToService(b)">
+                  <i class="pi pi-replay" aria-hidden="true"></i><span class="pt-btn-text">Return to service</span>
+                </button>
+              }
+              <button type="button" class="pt-btn view" title="Bed history" aria-label="History of bed {{ b.number }}" (click)="openHistory(b)">
+                <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+              </button>
+            </div>
+          </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="showCreate()" (visibleChange)="!$event && showCreate.set(false)" [modal]="true" [draggable]="false"
+  header="Create Bed" [style]="{ width: '32rem', maxWidth: '94vw' }">
+  <form [formGroup]="bedForm" (ngSubmit)="saveBed()" novalidate id="bedCreateForm">
+    <p class="text-muted small mb-3">A new bed is available for admission straight away. Pick a ward from the list, or use "Add new ward" to create one with this bed.</p>
+    <div class="row g-3">
+      <div class="col-12 col-sm-6">
+        <p-floatlabel variant="on">
+          <input pInputText id="bedNumber" formControlName="bedNumber" class="w-100 h-44" maxlength="30" autocomplete="off"
+            [class.ng-invalid]="!!err('bedNumber')" [class.ng-dirty]="createSubmitted()" />
+          <label for="bedNumber">Bed ID <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (err('bedNumber')) { <small class="field-error text-danger d-block mt-1">{{ err('bedNumber') }}</small> }
+      </div>
+      <div class="col-12 col-sm-6">
+        @if (!addingWard()) {
+          <p-floatlabel variant="on">
+            <p-select inputId="bedWard" formControlName="ward" [options]="wardNames()" optionLabel="label" optionValue="value"
+              [filter]="true" filterBy="label" emptyFilterMessage="No ward found" emptyMessage="No wards yet — add one" appendTo="body" styleClass="w-100 h-44-select"
+              [class.ng-invalid]="!!err('ward')" [class.ng-dirty]="createSubmitted()"></p-select>
+            <label for="bedWard">Ward <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="startNewWard()"><i class="pi pi-plus me-1" aria-hidden="true"></i>Add new ward</button>
+        } @else {
+          <p-floatlabel variant="on">
+            <input pInputText id="bedNewWard" formControlName="ward" class="w-100 h-44" maxlength="80" autocomplete="off"
+              [class.ng-invalid]="!!err('ward')" [class.ng-dirty]="createSubmitted()" />
+            <label for="bedNewWard">New ward name <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="pickExistingWard()"><i class="pi pi-list me-1" aria-hidden="true"></i>Choose existing ward</button>
+        }
+        @if (err('ward')) { <small class="field-error text-danger d-block mt-1">{{ err('ward') }}</small> }
+      </div>
+      <div class="col-12 col-sm-4">
+        <p-floatlabel variant="on">
+          <input pInputText id="bedRoom" formControlName="roomNumber" class="w-100 h-44" maxlength="30" autocomplete="off" />
+          <label for="bedRoom">Room (optional)</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-6 col-sm-4">
+        <p-floatlabel variant="on">
+          <input pInputText id="bedRate" type="number" min="0" step="0.01" formControlName="dailyRate" class="w-100 h-44" (focus)="$any($event.target).select()"
+            [class.ng-invalid]="!!err('dailyRate')" [class.ng-dirty]="createSubmitted()" />
+          <label for="bedRate">Daily rate (₹) <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (err('dailyRate')) { <small class="field-error text-danger d-block mt-1">{{ err('dailyRate') }}</small> }
+      </div>
+      <div class="col-6 col-sm-4">
+        <p-floatlabel variant="on">
+          <input pInputText id="bedCleaning" type="number" min="0" step="0.01" formControlName="cleaningCharge" class="w-100 h-44" (focus)="$any($event.target).select()"
+            [class.ng-invalid]="!!err('cleaningCharge')" [class.ng-dirty]="createSubmitted()" />
+          <label for="bedCleaning">Cleaning charge (₹)</label>
+        </p-floatlabel>
+        @if (err('cleaningCharge')) { <small class="field-error text-danger d-block mt-1">{{ err('cleaningCharge') }}</small> }
+      </div>
+    </div>
+  </form>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="showCreate.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" form="bedCreateForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>Save Bed</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!transferFrom()" (visibleChange)="!$event && transferFrom.set(null)" [modal]="true" [draggable]="false"
+  [header]="'Transfer from ' + (transferFrom()?.number ?? '')" [style]="{ width: '32rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-3">{{ transferFrom()?.patientName }} moves to the bed you choose. This bed then needs cleaning. Charges already on the bill stay unchanged.</p>
+  <p-floatlabel variant="on" class="d-block mb-3">
+    <p-select inputId="transferBed" [options]="transferTargets()" [ngModel]="transferTargetId()" (ngModelChange)="transferTargetId.set($event ?? '')"
+      optionLabel="label" optionValue="value" [filter]="true" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+      emptyMessage="No available bed right now"></p-select>
+    <label for="transferBed">Available destination bed <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  <p-floatlabel variant="on">
+    <input pInputText id="transferReason" class="w-100 h-44" maxlength="200" autocomplete="off" [ngModel]="transferReason()" (ngModelChange)="transferReason.set($event)" />
+    <label for="transferReason">Reason (optional)</label>
+  </p-floatlabel>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="transferFrom.set(null)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmTransfer()" [disabled]="saving() || !transferTargetId()"><i class="pi pi-check" aria-hidden="true"></i><span>Confirm Transfer</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!historyBed()" (visibleChange)="!$event && closeHistory()" [modal]="true" [draggable]="false"
+  [header]="'History · Bed ' + (historyBed()?.number ?? '')" [style]="{ width: '36rem', maxWidth: '94vw' }">
+  @if (historyError()) {
+  <p class="small text-danger mb-0">{{ historyError() }}</p>
+  } @else if (historyLoading() || !history()) {
+  @for (r of skeletonHistory; track r) {
+  <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+  }
+  } @else {
+  <ol class="timeline">
+    @for (e of history()!.entries; track $index) {
+    <li class="timeline-item" [class.created]="e.action === 'Bed created'">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body">
+        <div class="timeline-head"><b>{{ e.action }}</b><span class="timeline-when">{{ when(e.atUtc) }}</span></div>
+        <div class="timeline-by">by {{ e.by }}</div>
+        @for (c of e.changes; track $index) {
+        <div class="timeline-change">
+          <span class="change-field">{{ c.field }}</span>
+          <span class="change-from">{{ c.from }}</span>
+          <i class="pi pi-arrow-right" aria-hidden="true"></i>
+          <span class="change-to">{{ c.to }}</span>
+        </div>
+        }
+      </div>
+    </li>
+    } @empty {
+    <li class="timeline-empty">Bed added on {{ when(history()!.registeredAtUtc) }} by {{ history()!.registeredBy }}. Nothing else has happened to it yet.</li>
+    }
+  </ol>
+  }
+</p-dialog>

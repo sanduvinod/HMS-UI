@@ -1,0 +1,157 @@
+<hms-page-header title="Doctor assignments" icon="pi-user-edit"
+  subtitle="Decide which doctor looks after which patient. A doctor sees only the patients assigned to them, in the patient list, appointments, admissions, records, billing and pharmacy.">
+  @if (canManage()) {
+  <button type="button" class="btn btn-primary btn-action" (click)="openAssign()"><i class="pi pi-plus" aria-hidden="true"></i><span>Assign patient</span></button>
+  }
+</hms-page-header>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load assignments: ' + error()" (retry)="load()" />
+}
+
+<hms-kpi-grid class="d-block mb-4" label="Assignment figures" [items]="kpis()" />
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="row g-3 align-items-end mb-3">
+    <div class="col-12 col-md-4">
+      <p-floatlabel variant="on">
+        <p-select inputId="fDoctor" [options]="doctorFilterOptions()" [(ngModel)]="doctorFilter" (ngModelChange)="applyFilters()" optionLabel="label" optionValue="value"
+          [filter]="true" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by doctor"></p-select>
+        <label for="fDoctor">Doctor</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3">
+      <p-floatlabel variant="on">
+        <p-select inputId="fCare" [options]="careOptions" [(ngModel)]="careFilter" (ngModelChange)="applyFilters()" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+        <label for="fCare">Care type</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-md-4 col-lg-3">
+      <p-floatlabel variant="on">
+        <p-select inputId="fScope" [options]="scopeOptions" [(ngModel)]="activeOnly" (ngModelChange)="applyFilters()" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+        <label for="fScope">Show</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-12 col-lg-2 d-flex gap-2">
+      <button type="button" class="btn btn-action btn-cancel flex-fill" (click)="resetFilters()"><i class="pi pi-filter-slash" aria-hidden="true"></i><span>Reset</span></button>
+      <button type="button" class="btn btn-action btn-cancel" [disabled]="loading()" (click)="load()" aria-label="Refresh"><i class="pi pi-refresh" aria-hidden="true"></i></button>
+    </div>
+  </div>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="assignments" label="Doctor assignments table"
+      emptyMessage="No assignments match these filters." (page)="onPage($event)">
+      <ng-template hmsCell="patient" let-r><b>{{ r.patientName }}</b><div class="text-muted small">{{ r.patientUhid }}</div></ng-template>
+      <ng-template hmsCell="doctor" let-r><b>{{ r.doctorName }}</b><div class="text-muted small">{{ r.specialization }}</div></ng-template>
+      <ng-template hmsCell="careType" let-r><span class="care-tag">{{ r.careType }}</span></ng-template>
+      <ng-template hmsCell="assigned" let-r>
+        {{ when(r.assignedAtUtc) }}
+        <div class="text-muted small">{{ sourceLabel(r.source) }}@if (r.assignedBy) { · {{ r.assignedBy }} }</div>
+        @if (r.reason) { <div class="text-muted small">{{ r.reason }}</div> }
+      </ng-template>
+      <ng-template hmsCell="status" let-r>
+        <span class="status status-pill" [attr.data-status]="r.isActive ? 'Active' : 'Ended'">{{ r.isActive ? 'Active' : 'Ended' }}</span>
+        @if (!r.isActive) { <div class="text-muted small">{{ when(r.endedAtUtc) }}@if (r.endedBy) { · {{ r.endedBy }} }</div>@if (r.endReason) { <div class="text-muted small">{{ r.endReason }}</div> } }
+      </ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          @if (canManage() && r.isActive) {
+          <button type="button" class="pt-btn edit" [attr.aria-label]="'Reassign ' + r.patientName" (click)="openReassign(r)"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i><span class="pt-btn-text">Reassign</span></button>
+          <button type="button" class="pt-btn" [attr.aria-label]="'End assignment of ' + r.patientName" (click)="openEnd(r)"><i class="pi pi-times-circle" aria-hidden="true"></i><span class="pt-btn-text">End</span></button>
+          }
+          <button type="button" class="pt-btn view" [attr.aria-label]="'History of ' + r.patientName" (click)="openHistory(r)"><i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span></button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!dialog()" (visibleChange)="!$event && closeDialog()" [modal]="true" [draggable]="false"
+  [header]="dialog() === 'reassign' ? 'Reassign patient' : 'Assign patient to a doctor'" [style]="{ width: '34rem', maxWidth: '94vw' }">
+  @if (dialog() === 'reassign') {
+    <p class="text-muted small mb-3">The new doctor gains access now and the previous doctor loses it. Their past consultations stay on record under their name.</p>
+  } @else {
+    <p class="text-muted small mb-3">The doctor will see this patient in their workspace. A patient can be assigned to more than one doctor.</p>
+  }
+  <div class="mb-3">
+    @if (pickedPatient(); as p) {
+      <div class="picked"><span><b>{{ p.fullName }}</b> <span class="text-muted small">{{ p.uhid }}</span></span>
+        @if (dialog() === 'assign') { <button type="button" class="btn btn-sm btn-link" (click)="clearPatient()">Change</button> }
+      </div>
+    } @else {
+      <p-floatlabel variant="on">
+        <input pInputText id="patSearch" class="w-100 h-44" autocomplete="off" maxlength="60" [ngModel]="patientTerm" (ngModelChange)="onPatientTerm($event)" />
+        <label for="patSearch">Search patient by name, UHID or phone <span class="text-danger">*</span></label>
+      </p-floatlabel>
+      @if (patientHits().length) {
+        <ul class="hit-list">
+          @for (h of patientHits(); track h.id) {
+          <li><button type="button" class="hit" (click)="pick(h)"><span>{{ h.fullName }}</span><small>{{ h.uhid }} · {{ h.phone }}</small></button></li>
+          }
+        </ul>
+      } @else if (patientTerm.trim().length >= 2 && !searching()) {
+        <small class="text-muted d-block mt-1">No matching patient.</small>
+      }
+    }
+  </div>
+  <div class="row g-3">
+    <div class="col-12 col-sm-8">
+      <p-floatlabel variant="on">
+        <p-select inputId="fDoctorTo" [options]="doctors()" [(ngModel)]="formDoctor" optionLabel="label" optionValue="value" [filter]="true" appendTo="body" styleClass="w-100 h-44-select" emptyMessage="No active doctors"></p-select>
+        <label for="fDoctorTo">{{ dialog() === 'reassign' ? 'New doctor' : 'Doctor' }} <span class="text-danger">*</span></label>
+      </p-floatlabel>
+    </div>
+    <div class="col-12 col-sm-4">
+      <p-floatlabel variant="on">
+        <p-select inputId="fCareTo" [options]="careChoices" [(ngModel)]="formCare" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" [disabled]="dialog() === 'reassign'"></p-select>
+        <label for="fCareTo">Care type</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-12">
+      <p-floatlabel variant="on">
+        <input pInputText id="fReason" class="w-100 h-44" maxlength="200" autocomplete="off" [(ngModel)]="formReason" />
+        <label for="fReason">Reason (optional, kept in the history)</label>
+      </p-floatlabel>
+    </div>
+  </div>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeDialog()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="submit()" [disabled]="!canSubmit"><i class="pi pi-check" aria-hidden="true"></i><span>{{ dialog() === 'reassign' ? 'Reassign' : 'Assign' }}</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!ending()" (visibleChange)="!$event && ending.set(null)" [modal]="true" [draggable]="false" header="End assignment" [style]="{ width: '30rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-3"><b>{{ ending()?.doctorName }}</b> will no longer see <b>{{ ending()?.patientName }}</b> ({{ ending()?.careType }}). Their past consultations stay on record.</p>
+  <p-floatlabel variant="on">
+    <input pInputText id="endReason" class="w-100 h-44" maxlength="200" autocomplete="off" [(ngModel)]="endReason" />
+    <label for="endReason">Reason (optional)</label>
+  </p-floatlabel>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="ending.set(null)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmEnd()" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>End assignment</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!historyFor()" (visibleChange)="!$event && closeHistory()" [modal]="true" [draggable]="false"
+  [header]="'Assignment history · ' + (historyFor()?.name ?? '')" [style]="{ width: '38rem', maxWidth: '94vw' }">
+  @if (historyError()) {
+    <p class="small text-danger mb-0">{{ historyError() }}</p>
+  } @else if (historyLoading()) {
+    <p class="text-muted small mb-0">Loading…</p>
+  } @else if (!history().length) {
+    <p class="text-muted small mb-0">No assignments recorded.</p>
+  } @else {
+    <ol class="timeline-list">
+      @for (h of history(); track h.id) {
+      <li>
+        <div class="d-flex justify-content-between gap-2"><b>{{ h.doctorName }} <span class="care-tag">{{ h.careType }}</span></b>
+          <span class="status status-pill" [attr.data-status]="h.isActive ? 'Active' : 'Ended'">{{ h.isActive ? 'Active' : 'Ended' }}</span></div>
+        <div class="text-muted small">Assigned {{ when(h.assignedAtUtc) }} · {{ sourceLabel(h.source) }}@if (h.assignedBy) { · {{ h.assignedBy }} }</div>
+        @if (h.reason) { <div class="text-muted small">Reason: {{ h.reason }}</div> }
+        @if (!h.isActive) { <div class="text-muted small">Ended {{ when(h.endedAtUtc) }}@if (h.endedBy) { · {{ h.endedBy }} }@if (h.endReason) { · {{ h.endReason }} }</div> }
+      </li>
+      }
+    </ol>
+  }
+</p-dialog>

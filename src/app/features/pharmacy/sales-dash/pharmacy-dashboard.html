@@ -1,0 +1,96 @@
+<section class="pharm-dash mb-4" aria-label="Pharmacy dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Pharmacy Dashboard</span>
+      <small class="text-muted fw-normal">{{ periodText }}</small>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="state().period" (ngModelChange)="onPeriod($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Sales period"></p-selectbutton>
+    <button type="button" class="btn btn-refresh h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="refresh()" [disabled]="state().loading">
+      <i class="pi pi-refresh" [class.pi-spin]="state().loading" aria-hidden="true"></i><span>Refresh</span>
+    </button>
+
+    @if (state().period === 'custom') {
+      <div class="custom-range">
+        <p-floatlabel variant="on">
+          <p-datepicker inputId="pdFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustom()" dateFormat="yy-mm-dd" dataType="string"
+            [showIcon]="true" iconDisplay="input" [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+          <label for="pdFrom">From Date</label>
+        </p-floatlabel>
+        <p-floatlabel variant="on">
+          <p-datepicker inputId="pdTo" [(ngModel)]="customTo" (ngModelChange)="onCustom()" dateFormat="yy-mm-dd" dataType="string"
+            [showIcon]="true" iconDisplay="input" [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+          <label for="pdTo">To Date</label>
+        </p-floatlabel>
+      </div>
+    }
+  </div>
+
+  @if (state().error) {
+    <div class="alert alert-danger py-2 mb-3" role="alert">{{ state().error }}</div>
+  }
+
+  <div class="summary-grid dash-cards dash-cards--3-2" [class.is-loading]="state().loading">
+    <div class="summary-card">
+      <div class="summary-icon teal"><i class="pi pi-shopping-cart" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Sales</span>
+        <strong>{{ (state().data?.saleCount ?? 0) | number }}<small>Avg bill {{ money(state().data?.averageBill ?? 0) }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon purple"><i class="pi pi-wallet" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Revenue</span>
+        <strong>{{ money(state().data?.revenue ?? 0) }}<small>Discounts {{ money(state().data?.discounts ?? 0) }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon blue"><i class="pi pi-box" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Items sold</span>
+        <strong>{{ (state().data?.itemsSold ?? 0) | number }}<small>{{ state().data?.returnCount ?? 0 }} returns</small></strong>
+      </div>
+    </div>
+    <div class="summary-card gender-card">
+      <div class="summary-icon coral"><i class="pi pi-users" aria-hidden="true"></i></div>
+      <div class="gender-split">
+        <span class="stat-label">Sales by type</span>
+        <div class="gender-row">
+          <span class="g op"><i></i>OP <b>{{ type('OP').count | number }}</b></span>
+          <span class="g ip"><i></i>IP <b>{{ type('IP').count | number }}</b></span>
+          <span class="g walk"><i></i>Walk-in <b>{{ type('Walk-in').count | number }}</b></span>
+        </div>
+      </div>
+    </div>
+    <div class="summary-card gender-card">
+      <div class="summary-icon sand"><i class="pi pi-indian-rupee" aria-hidden="true"></i></div>
+      <div class="gender-split">
+        <span class="stat-label">Revenue by type</span>
+        <div class="gender-row">
+          <span class="g op"><i></i>OP <b>{{ money(type('OP').revenue) }}</b></span>
+          <span class="g ip"><i></i>IP <b>{{ money(type('IP').revenue) }}</b></span>
+          <span class="g walk"><i></i>Walk-in <b>{{ money(type('Walk-in').revenue) }}</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (stock) {
+    <div class="summary-grid dash-cards dash-cards--stock mt-3" aria-label="Stock position">
+      <div class="summary-card">
+        <div class="summary-icon blue"><i class="pi pi-box" aria-hidden="true"></i></div>
+        <div><span class="stat-label">Medicine batches</span><strong>{{ stock.total | number }}<small>In inventory</small></strong></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon sand"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></div>
+        <div><span class="stat-label">Low stock alerts</span><strong>{{ stock.low | number }}<small>Reorder soon</small></strong></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon purple"><i class="pi pi-clock" aria-hidden="true"></i></div>
+        <div><span class="stat-label">Expiring / expired</span><strong>{{ stock.expiring | number }}<small>{{ stock.expired | number }} expired</small></strong></div>
+      </div>
+    </div>
+  }
+</section>

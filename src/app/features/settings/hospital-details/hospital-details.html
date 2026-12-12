@@ -1,0 +1,143 @@
+<section class="patient-dash mb-4" aria-label="Hospital summary">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-building" aria-hidden="true"></i><span>Hospital Summary</span></div>
+  </div>
+  <div class="summary-grid dash-cards">
+    <div class="summary-card">
+      <div class="summary-icon teal"><i class="pi pi-hashtag" aria-hidden="true"></i></div>
+      <div><span class="stat-label">Hospital Code</span><strong class="stat-text">{{ profile()?.code || '—' }}<small>Used to sign in</small></strong></div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon blue"><i class="pi pi-id-card" aria-hidden="true"></i></div>
+      <div><span class="stat-label">GSTIN</span><strong class="stat-text">{{ profile()?.gstin || 'Not set' }}<small>Printed on tax invoices</small></strong></div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon purple"><i class="pi pi-phone" aria-hidden="true"></i></div>
+      <div><span class="stat-label">Contact</span><strong class="stat-text">{{ profile()?.contactPhone || '—' }}<small>{{ profile()?.contactEmail || 'No email' }}</small></strong></div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon sand"><i class="pi pi-map-marker" aria-hidden="true"></i></div>
+      <div><span class="stat-label">Location</span><strong class="stat-text">{{ profile()?.city || '—' }}<small>{{ profile()?.state || '' }}</small></strong></div>
+    </div>
+  </div>
+</section>
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi pi-building" aria-hidden="true"></i>Hospital Details</span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <button type="button" class="pt-btn view" title="Who changed which detail, and when" aria-label="Hospital details history" (click)="openHistory()" [disabled]="!profile()">
+        <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+      </button>
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </span>
+  </div>
+  <p class="text-muted small mb-3">These details appear on letterheads, bills and receipts. Changes apply to new documents straight away.</p>
+
+  @if (loading() && !profile()) {
+  @for (r of [1, 2, 3]; track r) { <p-skeleton width="100%" height="3rem" styleClass="mb-2"></p-skeleton> }
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="logo-box mb-4">
+      <div class="text-center">
+        <span class="small fw-bold text-muted text-uppercase d-block mb-1">Current Logo</span>
+        <img [src]="logoPreview() || logo.src || '/hospital-logo.svg'" alt="Hospital logo preview" class="logo-preview" />
+      </div>
+      <div class="flex-grow-1">
+        <label for="hospLogo" class="form-label small fw-bold text-muted mb-1">Upload New Logo Image</label>
+        <input id="hospLogo" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" (change)="uploadLogo($event)" [disabled]="!canManage" />
+        <small class="text-muted d-block mt-1">PNG, JPG, WebP or SVG up to 2 MB. The new logo is used once you save.</small>
+        @if (logoError()) { <small class="field-error text-danger d-block mt-1">{{ logoError() }}</small> }
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospName" pInputText class="w-100 h-44" formControlName="name" maxlength="200" autocomplete="off" [class.ng-invalid]="invalid('name')" [class.ng-dirty]="submitted()" />
+          <label for="hospName">Hospital Name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospLegal" pInputText class="w-100 h-44" formControlName="legalName" maxlength="200" autocomplete="off" />
+          <label for="hospLegal">Legal Name</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospReg" pInputText class="w-100 h-44" formControlName="registrationNumber" maxlength="100" autocomplete="off" />
+          <label for="hospReg">Registration Number</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospGstin" pInputText class="w-100 h-44 text-uppercase" formControlName="gstin" maxlength="15" autocomplete="off" [class.ng-invalid]="invalid('gstin')" [class.ng-dirty]="submitted()" />
+          <label for="hospGstin">GSTIN</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospPhone" pInputText class="w-100 h-44" formControlName="contactPhone" maxlength="15" type="tel" autocomplete="off" [class.ng-invalid]="invalid('contactPhone')" [class.ng-dirty]="submitted()" />
+          <label for="hospPhone">Contact Phone <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospEmail" pInputText class="w-100 h-44" formControlName="contactEmail" maxlength="150" type="email" autocomplete="off" [class.ng-invalid]="invalid('contactEmail')" [class.ng-dirty]="submitted()" />
+          <label for="hospEmail">Contact Email <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospHelpline" pInputText class="w-100 h-44" formControlName="emergencyHelpline" maxlength="15" type="tel" autocomplete="off" />
+          <label for="hospHelpline">Emergency Helpline</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospAddr1" pInputText class="w-100 h-44" formControlName="addressLine1" maxlength="200" autocomplete="off" [class.ng-invalid]="invalid('addressLine1')" [class.ng-dirty]="submitted()" />
+          <label for="hospAddr1">Address Line 1 <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="hospAddr2" pInputText class="w-100 h-44" formControlName="addressLine2" maxlength="200" autocomplete="off" />
+          <label for="hospAddr2">Address Line 2</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospCity" pInputText class="w-100 h-44" formControlName="city" maxlength="100" autocomplete="off" [class.ng-invalid]="invalid('city')" [class.ng-dirty]="submitted()" />
+          <label for="hospCity">City <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospState" pInputText class="w-100 h-44" formControlName="state" maxlength="100" autocomplete="off" [class.ng-invalid]="invalid('state')" [class.ng-dirty]="submitted()" />
+          <label for="hospState">State <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="hospPin" pInputText class="w-100 h-44" formControlName="postalCode" maxlength="6" inputmode="numeric" autocomplete="off" [class.ng-invalid]="invalid('postalCode')" [class.ng-dirty]="submitted()" />
+          <label for="hospPin">PIN Code <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    @if (canManage) {
+    <div class="save-bar save-bar--plain mt-4">
+      @if (firstError) {
+      <span class="save-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ firstError }}</span>
+      }
+      <div class="save-actions ms-auto">
+        <button type="submit" class="btn btn-action btn-save" [disabled]="saving()">
+          <i class="pi pi-check" aria-hidden="true"></i><span>Save Hospital Details</span>
+        </button>
+      </div>
+    </div>
+    }
+  </form>
+  }
+</section>

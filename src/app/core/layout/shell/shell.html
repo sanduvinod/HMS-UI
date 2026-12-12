@@ -1,0 +1,136 @@
+<div class="app-shell" [class.galen-collapsed]="sidebarCollapsed">
+    <aside class="sidebar" [class.is-open]="navOpen">
+        <div class="sidebar-header">
+            <a class="brand" [routerLink]="api.profile?.isPlatformAdmin ? '/superadmin' : '/'"
+                [attr.aria-label]="api.profile?.isPlatformAdmin ? 'Platform dashboard' : 'Hospital dashboard'"><img
+                    class="galen-vector"
+                    [src]="(api.profile?.isPlatformAdmin ? (api.platformBranding.logoUrl || '/hospital-crest.svg') : (logo.src || '/hospital-logo.svg'))"
+                    alt="Logo" /></a>
+        </div>
+        @for(group of sidebarSections; track group.section){
+          @if(group.section !== 'Overview' && group.section !== 'Platform Admin'){
+            @if(api.profile?.isPlatformAdmin && group.section === 'Users & Roles'){
+              <div class="nav-group">
+                <button class="nav-link nav-group-btn" type="button" (click)="usersMenuOpen = !usersMenuOpen">
+                  <span class="nav-icon" aria-hidden="true"><hms-icon [name]="'group'"/></span>
+                  <span class="flex-grow">Users &amp; Roles</span>
+                  <hms-icon class="chevron-ico" [name]="usersMenuOpen ? 'expand_less' : 'expand_more'"/>
+                </button>
+                @if(usersMenuOpen && !sidebarCollapsed){
+                  <div class="nav-sub-items">
+                    @for(item of group.items; track item.key){
+                      <button class="nav-sub-link" [routerLink]="'/' + item.path" routerLinkActive="active" (click)="navOpen=false">
+                        <span class="sub-dot">•</span> {{item.label}}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }@else{
+              <p class="nav-section">{{group.section.toUpperCase()}}</p>
+            }
+          }
+          @if(!(api.profile?.isPlatformAdmin && group.section === 'Users & Roles')){
+            @for(item of group.items; track item.key){
+              <button class="nav-link" [routerLink]="item.path ? '/' + item.path : '/'" routerLinkActive="active"
+                [routerLinkActiveOptions]="{exact: item.path === '' || item.path === 'superadmin'}" (click)="navOpen=false"
+                [attr.data-tooltip]="item.label" [title]="sidebarCollapsed ? item.label : ''">
+                <span class="nav-icon" aria-hidden="true"><hms-icon [name]="item.icon"/></span>
+                {{item.label}}
+                @if(item.key === 'directory'){<span class="nav-count">{{patientCount}}</span>}
+              </button>
+            }
+          }
+        }
+        <div class="user"><span class="avatar">{{initials(api.profile?.username||'')}}</span>
+            <div>{{api.profile?.username}}<small>{{api.profile?.hospital?.name || (api.profile?.isPlatformAdmin ?
+                    'Platform Administrator' : '')}}</small></div><button type="button"
+                class="btn btn-outline-light btn-sm signout-button" (click)="signOut()">Sign out</button>
+        </div>
+    </aside>
+    @if(navOpen){<button class="nav-scrim" aria-label="Close navigation" (click)="navOpen=false"></button>}
+    <main>
+        <header class="topbar">
+            <div class="crumb"><button type="button" class="galen-sidebar-toggle-top" (click)="sidebarCollapsed=!sidebarCollapsed"
+                    [attr.aria-expanded]="!sidebarCollapsed" [title]="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+                    [attr.aria-label]="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"><hms-icon [name]="sidebarCollapsed ? 'menu' : 'menu_open'"/></button><button class="menu-button icon-button" aria-label="Toggle navigation"
+                    (click)="navOpen=!navOpen">☰</button><span>{{section}}</span><span
+                    class="slash">/</span>@if(parent){<a class="crumb-link" [routerLink]="parent.url">{{parent.label}}</a><span
+                    class="slash">/</span>}<b>{{title}}</b></div>
+            <div class="header-right galen-reference-actions">
+                <button type="button"
+                    class="reference-header-icon" aria-label="Refresh page data" title="Refresh data"
+                    (click)="refresh()"><hms-icon [name]="'refresh'"/></button>
+                <div style="position:relative; display:inline-block;"><button type="button"
+                        class="reference-header-icon" aria-label="Theme selection" title="Choose theme"
+                        (click)="themeMenuOpen=!themeMenuOpen"><hms-icon [name]="'palette'"/></button>@if(themeMenuOpen){<div
+                        class="theme-menu-overlay" (click)="themeMenuOpen=false"></div>
+                    <div class="theme-dropdown-menu">
+                        <div class="theme-dropdown-header">THEME</div><button type="button" class="theme-option"
+                            [class.active]="currentTheme==='light'" (click)="setTheme('light')"><span
+                                class="theme-swatch light-swatch"></span><span class="theme-label">Light
+                                (Default)</span>@if(currentTheme==='light'){<hms-icon class="check-icon" [name]="'check'"/>}</button><button type="button" class="theme-option"
+                            [class.active]="currentTheme==='dark'" (click)="setTheme('dark')"><span
+                                class="theme-swatch dark-swatch"></span><span
+                                class="theme-label">Dark</span>@if(currentTheme==='dark'){<hms-icon class="check-icon" [name]="'check'"/>}</button><button type="button" class="theme-option"
+                            [class.active]="currentTheme==='midnight'" (click)="setTheme('midnight')"><span
+                                class="theme-swatch midnight-swatch"></span><span
+                                class="theme-label">Midnight</span>@if(currentTheme==='midnight'){<hms-icon class="check-icon" [name]="'check'"/>}</button><button type="button" class="theme-option"
+                            [class.active]="currentTheme==='rose-gold'" (click)="setTheme('rose-gold')"><span
+                                class="theme-swatch rose-swatch"></span><span class="theme-label">Rose
+                                Gold</span>@if(currentTheme==='rose-gold'){<hms-icon class="check-icon" [name]="'check'"/>}</button>
+                    </div>}
+                </div><button type="button" class="reference-header-icon" aria-label="Open tasks"
+                    routerLink="/tasks"><hms-icon [name]="'assignment'"/></button>@if(canView('settings')){<button type="button"
+                    class="reference-header-icon" aria-label="Open settings" routerLink="/settings"><hms-icon [name]="'settings'"/></button>}<button
+                    class="reference-header-icon notification-bell" id="notificationToggle"
+                    (click)="toggleNotifications()" [attr.aria-expanded]="notificationsOpen"
+                    [attr.aria-label]="notes.badge ? 'Open notifications, ' + notes.unreadCount + ' unread' : 'Open notifications'"><hms-icon [name]="'notifications'"/>@if(notes.badge){<span
+                        class="notification-count" aria-hidden="true">{{notes.badge}}</span>}</button><span class="top-avatar"
+                    [attr.aria-label]="'Signed in as '+(api.profile?.username||'')"
+                    [title]="(api.profile?.username||'')+' · '+(api.profile?.roles||[]).join(', ')">{{initials(api.profile?.username||'')}}</span>
+            </div>
+        </header>
+        <div class="page">
+
+            <router-outlet />
+        </div>
+    </main>
+</div>
+@if(notificationsOpen){<div class="detail-overlay" (click)="toggleNotifications()"></div>
+<section id="notificationPanel" class="detail-panel" role="dialog" aria-modal="true" aria-label="Notifications">
+    <div class="detail-top">
+        <h2>Notifications</h2><button class="icon-button" id="notificationClose" aria-label="Close notifications"
+            (click)="toggleNotifications()">×</button>
+    </div>
+    <div class="config-section">
+        <p class="muted">{{notes.unreadCount}} unread</p>
+        <div class="mb-3">
+          <button type="button" class="btn btn-secondary h-44-btn w-100" (click)="notes.markAll()" [disabled]="!notes.unreadCount">Mark all read</button>
+        </div>
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="shellNotifModule"
+              [options]="notes.modules"
+              [ngModel]="notes.module || null"
+              (ngModelChange)="notes.module = $event || ''; reloadNotifications()"
+              [showClear]="true"
+              [filter]="true"
+              appendTo="body"
+              styleClass="w-100 h-44-select"
+              ariaLabel="Filter notifications by module"
+            />
+            <label for="shellNotifModule">Module</label>
+          </p-floatlabel>
+        </div>
+        @if(notes.error){<p class="text-danger small" role="alert">{{notes.error}}</p>}
+        @if(notes.loading && !notes.items.length){<p class="muted">Loading…</p>}
+        @for(n of notificationRows;track n.id){<article
+            class="history-record" [class.notification-unread]="!n.read"><b>{{n.module}} · {{n.title}}</b>
+            <p>{{n.message}}</p><small>{{notes.when(n)}}@if(n.actorName){ · by {{n.actorName}}}</small>
+            <div class="config-actions">@if(!n.read){<button class="text-button" (click)="notes.markRead(n)">Mark read</button>}@if(n.link){<button class="text-button" (click)="openNotification(n)">Open module
+                    →</button>}</div>
+        </article>}@empty{@if(!notes.loading){<p class="empty">No unread notifications.</p>}}
+    </div>
+</section>}

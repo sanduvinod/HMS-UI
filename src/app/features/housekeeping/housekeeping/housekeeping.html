@@ -1,0 +1,292 @@
+<hms-page-header title="Housekeeping &amp; Sanitization" subtitle="Assign cleaning tasks, record photo evidence, review the work and release cleaned beds, with the full history of every task." icon="pi-sparkles">
+  @if (canCreate) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="openCreate()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>New Cleaning Task</span>
+  </button>
+  }
+</hms-page-header>
+
+<section class="patient-dash mb-4" aria-label="Sanitization dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Sanitization Dashboard</span>
+    </div>
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load cleaning tasks: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-sparkles" aria-hidden="true"></i>
+      Cleaning Tasks
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by task, location, bed or staff..." searchLabel="Search cleaning tasks" [hasFilters]="!(!hasFilters)" [busy]="loading()" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="hkFilterStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="hkFilterStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="hkFilterPriority" [options]="priorityOptions" [ngModel]="priorityFilter" (ngModelChange)="onPriorityChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by priority"></p-select>
+        <label for="hkFilterPriority">{{ L.priority }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="hkFilterKind" [options]="kindOptions" [ngModel]="kindFilter" (ngModelChange)="onKindChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by cleaning type"></p-select>
+        <label for="hkFilterKind">{{ L.kind }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="hkFilterStaff" [options]="staffFilterOptions()" [ngModel]="staffFilter" (ngModelChange)="onStaffChange($event)"
+          optionLabel="label" optionValue="value" [filter]="true" filterBy="label" emptyFilterMessage="No staff found" appendTo="body"
+          styleClass="w-100 h-44-select" aria-label="Filter by assigned staff"></p-select>
+        <label for="hkFilterStaff">{{ L.staff }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="tasks()" [lazy]="true" [numbered]="true" [total]="totalRecords()" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="tasks" label="Cleaning tasks table"
+      [emptyMessage]="hasFilters ? 'No cleaning tasks match these filters. Change or reset the search.' : 'No cleaning tasks yet. Tasks appear here when a bed needs cleaning, or add one with New Cleaning Task.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="area" let-t let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-sparkles" aria-hidden="true"></i></span>
+          <span><b>{{ t.area }}</b> <small class="text-muted">{{ t.number }}@if (t.bedNumber) { · Bed {{ t.bedNumber }} }</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="kind" let-t>{{ t.kind }}</ng-template>
+      <ng-template hmsCell="priority" let-t><span class="status status-pill" [attr.data-priority]="t.priority">{{ t.priority }}</span></ng-template>
+      <ng-template hmsCell="assignee" let-t>@if (t.assignee) { {{ t.assignee }} } @else { <span class="text-muted">Unassigned</span> }</ng-template>
+      <ng-template hmsCell="status" let-t><span class="status status-pill" [attr.data-status]="t.status">{{ t.status }}</span></ng-template>
+      <ng-template hmsCell="actions" let-t>
+        <div class="pt-btn-group">
+          @if (primary(t); as p) {
+          <button type="button" class="pt-btn edit" [title]="p.label" [attr.aria-label]="p.label + ' ' + t.number" (click)="p.run()">
+            <i class="pi" [class]="p.icon" aria-hidden="true"></i><span class="pt-btn-text">{{ p.label }}</span>
+          </button>
+          }
+          @if (t.status === 'Open' && t.assigneeId && canWrite) {
+          <button type="button" class="pt-btn services" title="Change staff" [attr.aria-label]="'Change staff of ' + t.number" (click)="openAssign(t)">
+            <i class="pi pi-user-edit" aria-hidden="true"></i><span class="pt-btn-text">Staff</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="Open task details" [attr.aria-label]="'View ' + t.number" (click)="openTask(t)">
+            <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+          </button>
+          <button type="button" class="pt-btn view" title="Task history" [attr.aria-label]="'History of ' + t.number" (click)="openHistory(t)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="showCreate()" (visibleChange)="!$event && showCreate.set(false)" [modal]="true" [draggable]="false"
+  header="New Cleaning Task" [style]="{ width: '32rem', maxWidth: '94vw' }">
+  <form (ngSubmit)="saveTask()" novalidate id="hkCreateForm">
+    <p class="text-muted small mb-3">Beds that need cleaning get their task automatically. Use this for any other place.</p>
+    <div class="row g-3">
+      <div class="col-12">
+        @if (!addingArea()) {
+          <p-floatlabel variant="on">
+            <p-select inputId="hkArea" name="area" [(ngModel)]="draft.area" [options]="areaChoices" optionLabel="label" optionValue="value"
+              [filter]="true" filterBy="label" emptyFilterMessage="No location found" appendTo="body" styleClass="w-100 h-44-select"
+              [class.ng-invalid]="createSubmitted() && areaInvalid" [class.ng-dirty]="createSubmitted()"></p-select>
+            <label for="hkArea">{{ L.location }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="startNewArea()"><i class="pi pi-plus me-1" aria-hidden="true"></i>Add new location</button>
+        } @else {
+          <p-floatlabel variant="on">
+            <input pInputText id="hkNewArea" name="newArea" [(ngModel)]="draft.area" class="w-100 h-44" maxlength="120" autocomplete="off"
+              [class.ng-invalid]="createSubmitted() && areaInvalid" [class.ng-dirty]="createSubmitted()" />
+            <label for="hkNewArea">New location <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="pickExistingArea()"><i class="pi pi-list me-1" aria-hidden="true"></i>Choose from the list</button>
+        }
+        @if (createSubmitted() && areaInvalid) { <small class="field-error text-danger d-block mt-1">{{ addingArea() ? 'Enter the location.' : 'Select a location.' }}</small> }
+      </div>
+      <div class="col-12 col-sm-6">
+        <p-floatlabel variant="on">
+          <p-select inputId="hkKind" name="kind" [(ngModel)]="draft.kind" [options]="kindChoices" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+          <label for="hkKind">{{ L.kind }} <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-sm-6">
+        <p-floatlabel variant="on">
+          <p-select inputId="hkPriority" name="priority" [(ngModel)]="draft.priority" [options]="priorityChoices" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+          <label for="hkPriority">{{ L.priority }} <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12">
+        <p-floatlabel variant="on">
+          <p-select inputId="hkStaff" name="staff" [(ngModel)]="draft.assigneeId" [options]="staffOptions()" optionLabel="label" optionValue="value"
+            [filter]="true" filterBy="label" [showClear]="true" emptyFilterMessage="No staff found" emptyMessage="No Housekeeping staff yet" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+          <label for="hkStaff">Assign to (optional)</label>
+        </p-floatlabel>
+      </div>
+    </div>
+  </form>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="showCreate.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" form="hkCreateForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>Create Task</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!assignTask()" (visibleChange)="!$event && assignTask.set(null)" [modal]="true" [draggable]="false"
+  [header]="'Assign staff · ' + (assignTask()?.area ?? '')" [style]="{ width: '30rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-3">Only active members of the Housekeeping department can be assigned. Staff can be changed until the task is submitted.</p>
+  <p-floatlabel variant="on">
+    <p-select inputId="hkAssignTo" name="assignTo" [(ngModel)]="assignTo" [options]="staffOptions()" optionLabel="label" optionValue="value"
+      [filter]="true" filterBy="label" emptyFilterMessage="No staff found" emptyMessage="No Housekeeping staff yet" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+    <label for="hkAssignTo">Housekeeping staff <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="assignTask.set(null)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmAssign()" [disabled]="saving() || !assignTo"><i class="pi pi-check" aria-hidden="true"></i><span>Assign</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!selected()" (visibleChange)="!$event && closeTask()" [modal]="true" [draggable]="false"
+  [header]="(selected()?.number ?? '') + ' · ' + (selected()?.area ?? '')" [style]="{ width: '46rem', maxWidth: '96vw' }" [contentStyle]="{ maxHeight: '75vh' }">
+  @if (selected(); as t) {
+  <div class="task-meta">
+    <span class="status status-pill" [attr.data-status]="t.status">{{ t.status }}</span>
+    <span class="status status-pill" [attr.data-priority]="t.priority">{{ t.priority }} priority</span>
+    <span class="text-muted small">{{ t.kind }}@if (t.bedNumber) { · Bed {{ t.bedNumber }} }</span>
+  </div>
+
+  @if (taskError()) {
+  <div class="alert alert-danger py-2 small mb-3" role="alert">{{ taskError() }}</div>
+  }
+
+  <div class="mb-3">
+    <p-floatlabel variant="on">
+      <p-select inputId="hkTaskStaff" name="taskStaff" [ngModel]="t.assigneeId ?? ''" (ngModelChange)="changeAssignee(t, $event)"
+        [options]="staffOptions()" optionLabel="label" optionValue="value" [filter]="true" filterBy="label" emptyFilterMessage="No staff found"
+        [disabled]="!canWrite || (t.status !== 'Open' && t.status !== 'In progress')" [showClear]="t.status === 'Open'" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+      <label for="hkTaskStaff">{{ L.staff }}</label>
+    </p-floatlabel>
+  </div>
+
+  @if (t.status === 'Open' && canWrite) {
+  <div class="task-box mb-3">
+    <b>Ready to begin cleaning?</b>
+    <p class="text-muted small mb-2">Assign a staff member, then start. The checklist and photos open once cleaning starts.</p>
+    <button type="button" class="btn btn-action btn-save" (click)="start(t)" [disabled]="saving()"><i class="pi pi-play" aria-hidden="true"></i><span>Start Cleaning</span></button>
+  </div>
+  }
+
+  <h3 class="task-heading">Cleaning checklist</h3>
+  <div class="task-box mb-3">
+    @for (c of t.checklist; track $index; let i = $index) {
+    <div class="check-row">
+      <p-checkbox [binary]="true" [inputId]="'hkChk' + i" [ngModel]="t.checks[i]" (ngModelChange)="toggleCheck(t, i, $event)" [disabled]="!editable"></p-checkbox>
+      <label [for]="'hkChk' + i">{{ c }}</label>
+    </div>
+    }
+  </div>
+
+  <h3 class="task-heading">Before &amp; after photos</h3>
+  <p class="text-muted small mb-2">JPEG, PNG or WebP, up to 5 MB each. Photos are private to signed-in staff.</p>
+  <div class="row g-3 mb-3">
+    @for (kind of photoKinds; track kind) {
+    <div class="col-12 col-sm-6">
+      <div class="task-box h-100 d-flex flex-column">
+        <b class="mb-2">{{ kind === 'before' ? 'Before cleaning' : 'After cleaning' }}</b>
+        @if (t[kind]; as photo) {
+          @if (photoUrl(t, kind)) {
+          <img [src]="photoUrl(t, kind)" [alt]="kind + ' cleaning photo'" class="photo-img mb-2" />
+          } @else {
+          <p-skeleton width="100%" height="9rem" styleClass="mb-2"></p-skeleton>
+          }
+          <small class="text-muted d-block text-truncate mb-2">{{ photo.name }}</small>
+          @if (editable) {
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="removePhoto(t, kind)" [disabled]="saving()"><i class="pi pi-trash me-1" aria-hidden="true"></i>Remove photo</button>
+          }
+        } @else {
+          <div class="photo-empty mb-2"><i class="pi pi-image" aria-hidden="true"></i><span class="small">No photo attached</span></div>
+        }
+        @if (editable) {
+        <label class="btn btn-outline-primary btn-sm w-100 mt-auto">
+          <i class="pi pi-upload me-1" aria-hidden="true"></i>Upload {{ kind }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPhoto($event, t, kind)" hidden />
+        </label>
+        }
+      </div>
+    </div>
+    }
+  </div>
+
+  @if (editable) {
+  <button type="button" class="btn btn-action btn-save w-100 mb-3" (click)="submitForReview(t)" [disabled]="saving()"><i class="pi pi-check-circle" aria-hidden="true"></i><span>Submit for Review</span></button>
+  }
+
+  @if (t.status === 'Awaiting review' && canReview) {
+  <div class="task-box review-box mb-3">
+    <b>Supervisor review</b>
+    <p class="text-muted small mb-2">Check the checklist and both photos before approving. Approving a bed task makes the bed available.</p>
+    <p-floatlabel variant="on" class="d-block mb-2">
+      <textarea pTextarea id="hkReviewNote" rows="2" class="w-100" maxlength="500" [ngModel]="reviewNote()" (ngModelChange)="reviewNote.set($event)"
+        [class.ng-invalid]="reviewSubmitted() && !reviewNote().trim()"></textarea>
+      <label for="hkReviewNote">Review note <span class="text-danger">*</span></label>
+    </p-floatlabel>
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      <button type="button" class="btn btn-action btn-cancel" (click)="review(t, false)" [disabled]="saving()"><i class="pi pi-undo" aria-hidden="true"></i><span>Return for Rework</span></button>
+      <button type="button" class="btn btn-action btn-save" (click)="review(t, true)" [disabled]="saving()"><i class="pi pi-verified" aria-hidden="true"></i><span>Approve Cleaning</span></button>
+    </div>
+  </div>
+  }
+
+  @if (t.status === 'Approved') {
+  <div class="alert alert-success py-2 small mb-3"><i class="pi pi-check-circle me-1" aria-hidden="true"></i>{{ t.bedNumber ? 'Cleaning approved. Bed ' + t.bedNumber + ' was released for admission.' : 'Cleaning task approved.' }}</div>
+  }
+
+  <h3 class="task-heading">History</h3>
+  <ol class="timeline">
+    @for (e of taskTimeline(); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    }
+  </ol>
+  }
+</p-dialog>
+
+<p-dialog [visible]="!!historyTask()" (visibleChange)="!$event && historyTask.set(null)" [modal]="true" [draggable]="false"
+  [header]="'History · ' + (historyTask()?.number ?? '')" [style]="{ width: '36rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-3">{{ historyTask()?.area }} · {{ historyTask()?.kind }}</p>
+  <ol class="timeline">
+    @for (e of timeline(); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    } @empty {
+    <li class="timeline-empty">Nothing has happened to this task yet.</li>
+    }
+  </ol>
+</p-dialog>

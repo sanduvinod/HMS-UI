@@ -1,0 +1,311 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <h1 class="h2 mb-1">{{ editingId ? 'Edit Employee' : 'Add Employee' }}</h1>
+    <p class="subtitle text-muted mb-0">Enter the employee's details, job role and identity documents. A login is created automatically.</p>
+  </div>
+</div>
+
+@if (saveError()) {
+<div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+  <i class="pi pi-exclamation-circle fs-4 me-2" aria-hidden="true"></i>
+  <div><strong>Employee could not be saved:</strong> {{ saveError() }}</div>
+</div>
+}
+
+@if (editingId) {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (current(); as p) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(p.name) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ p.name }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ p.code }}</span>
+        <span class="meta-chip"><i class="pi pi-building" aria-hidden="true"></i>{{ p.department }} · {{ p.role }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box">
+      <span class="stat-title">{{ L.joined }}</span>
+      <strong>{{ dateText(p.joined) }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-title">Edits</span>
+      <strong>{{ editCount() }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+}
+
+<form [formGroup]="employeeForm" (ngSubmit)="save()" novalidate>
+  <div class="registration-layout">
+    <div class="form-sections">
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+            <span class="section-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Employee Details</h2>
+              <p class="text-muted small mb-0">Name, contact details and joining date.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empName" pInputText class="w-100 " formControlName="name" maxlength="120"
+              [class.ng-invalid]="err('name')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empName">{{ L.name }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('name'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empPhone" pInputText class="w-100 " formControlName="phone" maxlength="10" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('phone')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empPhone">{{ L.phone }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('phone'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empEmail" pInputText class="w-100 " formControlName="email" maxlength="160" type="email"
+              [class.ng-invalid]="err('email')" [class.ng-dirty]="submitted"  />
+            <label for="empEmail">{{ L.email }}</label>
+          </p-floatlabel>
+          @if (err('email'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-datepicker inputId="empJoined" formControlName="joined" dateFormat="yy-mm-dd" dataType="string"
+              [showIcon]="true" iconDisplay="input" [fluid]="true" styleClass="w-100" inputStyleClass="w-100" appendTo="body"
+              [class.ng-invalid]="err('joined')" [class.ng-dirty]="submitted" aria-required="true"></p-datepicker>
+            <label for="empJoined">{{ L.joined }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('joined'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        </div>
+      </section>
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">02</span>
+            <span class="section-icon"><i class="pi pi-briefcase" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Department &amp; Job Role</h2>
+              <p class="text-muted small mb-0">The job role decides which screens this employee can open after signing in.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-select inputId="empDepartment" formControlName="department" [options]="departmentOptions()" optionLabel="label" optionValue="value" [filter]="departmentOptions().length > 5"
+              (onChange)="onDepartmentChange()" styleClass="w-100 h-44-select" [class.ng-invalid]="err('department')" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+            <label for="empDepartment">{{ L.department }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('department'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-select inputId="empRole" formControlName="role" [options]="roleOptions()" optionLabel="label" optionValue="value" [filter]="roleOptions().length > 5"
+              (onChange)="onRoleChange()" styleClass="w-100 h-44-select" [class.ng-invalid]="err('role')" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+            <label for="empRole">{{ L.role }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('role'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="p-2 bg-light rounded border h-100 d-flex flex-column justify-content-center">
+            <span class="small text-muted d-block">Sidebar menus for this role</span>
+            <strong class="small text-dark">{{ linkedModules() }}</strong>
+          </div>
+        </div>
+        @if (rolesError(); as m) { <div class="col-12"><small class="field-error text-danger d-block">{{ m }}</small></div> }
+        </div>
+      </section>
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">03</span>
+            <span class="section-icon"><i class="pi pi-id-card" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Identity &amp; Bank Details</h2>
+              <p class="text-muted small mb-0">Used for payroll. Aadhaar is shown masked on the view page.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empAadhaar" pInputText class="w-100 " formControlName="aadhaar" maxlength="12" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('aadhaar')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empAadhaar">{{ L.aadhaar }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('aadhaar'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empPan" pInputText class="w-100 text-uppercase" formControlName="pan" maxlength="10"
+              [class.ng-invalid]="err('pan')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empPan">{{ L.pan }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('pan'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empBankName" pInputText class="w-100 " formControlName="bankName"
+              [class.ng-invalid]="err('bankName')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empBankName">{{ L.bankName }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankName'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empBankAccount" pInputText class="w-100 " formControlName="bankAccount" inputmode="numeric" autocomplete="off"
+              [class.ng-invalid]="err('bankAccount')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empBankAccount">{{ L.bankAccount }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankAccount'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="empIfsc" pInputText class="w-100 text-uppercase" formControlName="bankIfsc" maxlength="11"
+              [class.ng-invalid]="err('bankIfsc')" [class.ng-dirty]="submitted" aria-required="true" />
+            <label for="empIfsc">{{ L.ifsc }} <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (err('bankIfsc'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="col-12 col-md-8">
+          <app-file-upload-field label="Bank Document (passbook or cheque)" inputId="empBankDoc" folder="bank-details/employees" [single]="true"
+            [keys]="bankDoc() ? [bankDoc()] : []" (keysChange)="setBankDoc($event)" (uploadingChange)="bankUploading.set($event)" />
+        </div>
+        </div>
+      </section>
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">04</span>
+            <span class="section-icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Certificates</h2>
+              <p class="text-muted small mb-0">Qualification or experience documents (JPG, PNG, WebP or PDF, under 5 MB).</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label small text-muted mb-1" for="empFile">{{ L.licences }} <span class="text-danger">*</span></label>
+          <input id="empFile" type="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" (change)="onFiles($event)" class="form-control mb-2" [disabled]="uploading()" />
+          @if (uploading()) { <small class="text-muted d-block mb-2"><i class="pi pi-spin pi-spinner me-1"></i>Uploading…</small> }
+          @if (uploadError(); as m) { <small class="field-error text-danger d-block mb-2">{{ m }}</small> }
+          @else if (submitted && licencesInvalid) { <small class="field-error text-danger d-block mb-2">{{ L.licences }}: upload at least one document.</small> }
+          @if (licences().length) {
+          <div class="row g-2">
+            @for (c of licences(); track c) {
+            <div class="col-12 col-md-6">
+              <div class="border rounded p-2 d-flex align-items-center gap-2">
+                <div class="flex-grow-1 text-truncate"><app-stored-file [fileKey]="c" /></div>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeLicence(c)" aria-label="Remove certificate"><i class="pi pi-trash" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            }
+          </div>
+          }
+        </div>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="registration-side">
+      @if (editingId) {
+      <section class="card shadow-sm p-4 history-card">
+        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">History</h2>
+        </div>
+        @if (historyError()) {
+        <p class="small text-danger mb-0">{{ historyError() }}</p>
+        } @else if (historyLoading() || !history()) {
+        @for (r of skeletonRows; track r) {
+        <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+        }
+        } @else {
+        <ol class="timeline">
+          @for (e of history()!.entries; track $index) {
+          <li class="timeline-item" [class.created]="e.action === 'Added'">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div class="timeline-body">
+              <div class="timeline-head"><b>{{ e.action }}</b><span class="timeline-when">{{ when(e.atUtc) }}</span></div>
+              <div class="timeline-by">by {{ e.by }}</div>
+              @for (c of e.changes; track $index) {
+              <div class="timeline-change">
+                <span class="change-field">{{ c.field }}</span>
+                <span class="change-from">{{ c.from }}</span>
+                <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                <span class="change-to">{{ c.to }}</span>
+              </div>
+              }
+            </div>
+          </li>
+          } @empty {
+          <li class="timeline-empty">Added on {{ when(history()!.registeredAtUtc) }}. No edits recorded yet.</li>
+          }
+        </ol>
+        }
+      </section>
+      } @else {
+      <div class="card guidance shadow-sm p-4 mb-3">
+        <span class="guide-icon pi pi-user-plus fs-2 text-primary mb-2"></span>
+        <h2 class="h6 fw-bold">Employee Checklist</h2>
+        <p class="text-muted small">Confirm the name, mobile number, job role and bank details before saving. Upload at least one certificate.</p>
+        <hr class="my-3" />
+        <h3 class="h6 fw-semibold mb-1">Sign-in</h3>
+        <p class="text-muted small mb-0">A username and temporary password are created automatically and shown once after saving.</p>
+      </div>
+      }
+    </aside>
+  </div>
+
+  <div class="save-bar save-bar--plain">
+    @if (submitted && hasErrors) {
+    <span class="save-error" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      Please fill all the mandatory fields marked with *.
+    </span>
+    }
+    <div class="save-actions ms-auto">
+      <button type="button" class="btn btn-action btn-cancel" (click)="cancel()" [disabled]="saving()">
+        <i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span>
+      </button>
+      <button type="submit" class="btn btn-action btn-save" [disabled]="saving() || uploading() || bankUploading()">
+        @if (saving()) {
+        <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+        <span>Saving...</span>
+        } @else {
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ editingId ? 'Save Changes' : 'Add Employee' }}</span>
+        }
+      </button>
+    </div>
+  </div>
+</form>

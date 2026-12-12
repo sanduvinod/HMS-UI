@@ -1,0 +1,6 @@
+
+.status[data-status='Paid'] { background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success); }
+.status[data-status='Part paid'] { background: #fff7e6; border-color: #f3d99b; color: #9a6700; }
+.cell-sub { display: block; }
+.cell-sub .sep { display: none; }
+@media (max-width: 575.98px) { .cell-sub { display: inline; } .cell-sub .sep { display: inline; } }

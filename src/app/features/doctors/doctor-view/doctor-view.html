@@ -1,0 +1,204 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Doctor Details</h1>
+    <p class="subtitle text-muted mb-0">Complete doctor record, fees and change history.</p>
+  </div>
+</div>
+
+@if (error()) {
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+  <div class="d-flex align-items-center gap-2">
+    <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+    <div><strong>Doctor could not be loaded:</strong> {{ error() }}</div>
+  </div>
+  <button type="button" class="btn btn-action btn-back" (click)="back()">
+    <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span>
+  </button>
+</div>
+} @else {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (doctor(); as p) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(p.name) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ p.name }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ p.code }}</span>
+        <span class="meta-chip"><i class="pi pi-heart" aria-hidden="true"></i>{{ p.specialty }}</span>
+        <span class="status status-pill" [class.active]="p.active" [class.inactive]="!p.active">{{ p.active ? 'Active' : 'Inactive' }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box">
+      <span class="stat-title">{{ L.added }}</span>
+      <strong>{{ dateText(p.createdAtUtc.slice(0, 10)) }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-title">Edits</span>
+      <strong>{{ editCount() }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+
+<div class="view-layout">
+  <div class="view-sections">
+    @for (section of sections(); track section.title; let i = $index) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">0{{ i + 1 }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span [class]="'section-icon ' + section.tone"><i class="pi {{ section.icon }}" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">{{ section.title }}</h2>
+        </div>
+      </div>
+
+      <dl class="field-grid">
+        @for (row of section.rows; track row.label) {
+        <div class="field">
+          <dt>{{ row.label }}</dt>
+          <dd [class.mono]="row.mono">{{ row.value }}</dd>
+        </div>
+        }
+      </dl>
+    </section>
+    } @empty {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <p-skeleton width="100%" height="6rem"></p-skeleton>
+    </section>
+    }
+
+    @if (doctor(); as p) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">0{{ sections().length + 1 }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon amber"><i class="pi pi-file" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">{{ L.licences }}</h2>
+        </div>
+      </div>
+      @if (p.licences.length) {
+      <div class="cert-list">
+        @for (c of p.licences; track c) { <app-stored-file [fileKey]="c" /> }
+      </div>
+      } @else {
+      <p class="text-muted small mb-0">{{ canManage ? 'No certificates uploaded.' : 'Certificates are visible to people who manage doctors.' }}</p>
+      }
+    </section>
+    @if (canManage && p.certificates.length) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="section-icon amber"><i class="pi pi-file" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">Certificates (files &amp; images)</h2>
+      </div>
+      <div class="cert-list">
+        @for (c of p.certificates; track c) { <app-stored-file [fileKey]="c" /> }
+      </div>
+    </section>
+    }
+    @if (canManage && p.bankDocs.length) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="section-icon teal"><i class="pi pi-building-columns" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">Bank Details Files</h2>
+      </div>
+      <div class="cert-list">
+        @for (c of p.bankDocs; track c) { <app-stored-file [fileKey]="c" /> }
+      </div>
+    </section>
+    }
+    }
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="section-icon purple"><i class="pi pi-home" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">IP Bill Charges <span class="badge bg-light text-primary border ms-1">{{ chargePage()?.totalCount ?? 0 }}</span></h2>
+          <p class="text-muted small mb-0">Visits and procedures billed for this doctor on inpatient bills@if (chargePage()) { · Total ₹ {{ chargePage()!.totalAmount.toLocaleString('en-IN') }} }</p>
+        </div>
+      </div>
+      <div class="card p-0 overflow-hidden border" [attr.aria-busy]="!chargePage()">
+        <hms-data-table [columns]="chargeColumns" [rows]="chargePage()?.items ?? []" [lazy]="true" [total]="chargePage()?.totalCount ?? 0" [first]="(chargePageNo() - 1) * (chargePage()?.pageSize ?? 10)"
+          [pageSize]="chargePage()?.pageSize ?? 10" [pageSizeOptions]="[chargePage()?.pageSize ?? 10]" [loading]="!chargePage()" noun="charges" label="IP bill charges table"
+          emptyMessage="No inpatient charges billed for this doctor yet." (page)="onChargePage($event)">
+          <ng-template hmsCell="date" let-c>{{ dateText(c.chargeDate) }}</ng-template>
+          <ng-template hmsCell="admission" let-c><a class="name-link" [href]="'/ip-billing/' + c.admissionId + '/view'" (click)="$event.preventDefault(); openBill(c.admissionId)">{{ c.admissionNumber }}</a></ng-template>
+          <ng-template hmsCell="patient" let-c>{{ c.patientName }}</ng-template>
+          <ng-template hmsCell="service" let-c>{{ c.description }}</ng-template>
+          <ng-template hmsCell="quantity" let-c>{{ c.quantity }}</ng-template>
+          <ng-template hmsCell="amount" let-c>₹ {{ c.totalPrice.toLocaleString('en-IN') }}</ng-template>
+        </hms-data-table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="view-side">
+    <section class="card shadow-sm p-4 history-card">
+      <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">History</h2>
+      </div>
+
+      @if (historyError()) {
+      <p class="small text-danger mb-0">{{ historyError() }}</p>
+      } @else if (historyLoading() || !history()) {
+      @for (r of skeletonRows.slice(0, 3); track r) {
+      <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+      }
+      } @else {
+      <ol class="timeline">
+        @for (e of history()!.entries; track $index) {
+        <li class="timeline-item" [class.created]="e.action === 'Added'">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <b>{{ e.action }}</b>
+              <span class="timeline-when">{{ when(e.atUtc) }}</span>
+            </div>
+            <div class="timeline-by">by {{ e.by }}</div>
+            @for (c of e.changes; track $index) {
+            <div class="timeline-change">
+              <span class="change-field">{{ c.field }}</span>
+              <span class="change-from">{{ c.from }}</span>
+              <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              <span class="change-to">{{ c.to }}</span>
+            </div>
+            }
+          </div>
+        </li>
+        } @empty {
+        <li class="timeline-empty">
+          Added on {{ when(history()!.registeredAtUtc) }}@if (history()!.registeredBy !== 'System') { by {{ history()!.registeredBy }} }. No edits recorded yet.
+        </li>
+        }
+      </ol>
+      }
+    </section>
+  </aside>
+</div>
+}
+
+<div class="save-bar save-bar--plain">
+  <div class="save-actions ms-auto">
+    <button type="button" class="btn btn-action btn-back" (click)="back()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Back</span>
+    </button>
+    @if (canEdit && doctor()) {
+    <button type="button" class="btn btn-action btn-save" (click)="edit()">
+      <i class="pi pi-pencil" aria-hidden="true"></i>
+      <span>Edit Doctor</span>
+    </button>
+    }
+  </div>
+</div>

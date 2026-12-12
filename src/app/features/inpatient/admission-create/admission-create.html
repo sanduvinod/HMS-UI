@@ -1,0 +1,239 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <button class="back-link mb-2" type="button" (click)="back()">
+      <i class="pi pi-arrow-left me-1"></i> Back to IP billing
+    </button>
+    <p class="text-uppercase text-muted fw-semibold small mb-1">Inpatient Care</p>
+    <h1 class="h2 mb-1">New IP Bill</h1>
+    <p class="subtitle text-muted mb-0">Choose the patient, doctor and an available bed.</p>
+  </div>
+</div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+    <i class="pi pi-exclamation-circle fs-5 me-2" aria-hidden="true"></i>
+    <div><strong>Admission Error:</strong> {{ error }}</div>
+  </div>
+}
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+<form [formGroup]="admissionForm" (ngSubmit)="admit()" novalidate>
+  <div class="registration-layout">
+    <div class="form-sections">
+      <section class="card form-card shadow-sm p-4 mb-4" aria-label="Admission details">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-home" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Admission Details</h2>
+              <p class="text-muted small mb-0">Assign patient, admitting doctor, ward bed, and initial deposit.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="admitPatient"
+                [options]="activePatients"
+                formControlName="patientId"
+                optionLabel="name"
+                optionValue="id"
+                [filter]="true"
+                filterBy="name,phone,id"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && patientInvalid"
+                [class.ng-dirty]="submitted"
+                aria-required="true"
+              >
+                <ng-template #item let-p>{{ p.name }} · {{ p.phone }}</ng-template>
+              </p-select>
+              <label for="admitPatient">Patient <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && patientInvalid) {
+              <small class="field-error text-danger d-block mt-1">Select an eligible patient.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="admitDoctor"
+                [options]="doctors"
+                formControlName="doctor"
+                [filter]="doctors.length > 5"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && doctorInvalid"
+                [class.ng-dirty]="submitted"
+                aria-required="true"
+              ></p-select>
+              <label for="admitDoctor">Admitting doctor <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && doctorInvalid) {
+              <small class="field-error text-danger d-block mt-1">Select an admitting doctor.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="admitBed"
+                [options]="available"
+                formControlName="bedId"
+                optionLabel="id"
+                optionValue="id"
+                [filter]="true"
+                filterBy="id,ward"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && bedInvalid"
+                [class.ng-dirty]="submitted"
+                aria-required="true"
+              >
+                <ng-template #item let-b>{{ b.id }} · {{ b.ward }} · {{ money(b.rate * 100) }} / day</ng-template>
+              </p-select>
+              <label for="admitBed">Available bed <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (!hasFreeBed) {
+              <small class="text-warning-emphasis d-block mt-1">No bed is free right now. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="openBeds()">Open Admissions &amp; beds</button> to free or add one.</small>
+            }
+            @if (submitted && bedInvalid) {
+              <small class="field-error text-danger d-block mt-1">Select an available bed.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <input
+                id="admitDeposit"
+                pInputText
+                type="number"
+                min="0"
+                step="0.01"
+                formControlName="initialDeposit"
+                class="w-100"
+                [class.ng-invalid]="submitted && depositInvalid"
+                [class.ng-dirty]="submitted"
+              />
+              <label for="admitDeposit">Initial deposit (₹)</label>
+            </p-floatlabel>
+            @if (submitted && depositInvalid) {
+              <small class="field-error text-danger d-block mt-1">Enter a valid non-negative deposit.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="admitMode"
+                [options]="paymentModes"
+                formControlName="initialMode"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="submitted && modeInvalid"
+                [class.ng-dirty]="submitted"
+                aria-required="true"
+              ></p-select>
+              <label for="admitMode">Deposit payment mode <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && modeInvalid) {
+              <small class="field-error text-danger d-block mt-1">Select a payment mode.</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <input
+                id="admitRef"
+                pInputText
+                formControlName="initialReference"
+                maxlength="100"
+                class="w-100"
+                [class.ng-invalid]="submitted && refInvalid"
+                [class.ng-dirty]="submitted"
+              />
+              <label for="admitRef">Deposit reference @if (initialDeposit > 0 && initialMode && initialMode !== 'Cash') { <span class="text-danger">*</span> }</label>
+            </p-floatlabel>
+            @if (submitted && refInvalid) {
+              <small class="field-error text-danger d-block mt-1">Transaction reference is required for non-cash deposits.</small>
+            }
+          </div>
+
+          <div class="col-12">
+            <p-floatlabel variant="on">
+              <textarea
+                id="admitReason"
+                pTextarea
+                [autoResize]="true"
+                formControlName="reason"
+                maxlength="300"
+                rows="3"
+                class="w-100"
+                [class.ng-invalid]="submitted && reasonInvalid"
+                [class.ng-dirty]="submitted"
+                aria-required="true"
+              ></textarea>
+              <label for="admitReason">Reason for admission <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && reasonInvalid) {
+              <small class="field-error text-danger d-block mt-1">Enter the reason for admission.</small>
+            }
+          </div>
+        </div>
+
+        <div class="alert alert-info d-flex align-items-center mt-3 mb-0" role="status">
+          <i class="pi pi-info-circle fs-5 me-2" aria-hidden="true"></i>
+          <span>The first day's room charge and the doctor's IP visit fee are added at admission. Room is then charged per calendar day for every bed the patient uses, and the discharge day is free.</span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="registration-side">
+      <div class="card guidance shadow-sm p-4 mb-3">
+        <span class="guide-icon pi pi-building fs-2 text-primary mb-2"></span>
+        <h2 class="h6 fw-bold">Admission Checklist</h2>
+        <p class="text-muted small">Only patients without an active IP admission and beds in <b>Available</b> state can be assigned.</p>
+        <hr class="my-3" />
+        <h3 class="h6 fw-semibold mb-1">Daily Billing</h3>
+        <p class="text-muted small mb-0">Day 1 bed charge starts automatically upon admission; initial deposit applies immediately to IP ledger.</p>
+      </div>
+
+      <div class="privacy-box p-3 rounded bg-light border text-muted small d-flex align-items-center gap-2">
+        <i class="pi pi-shield fs-4 text-secondary"></i>
+        <span>Nursing station &amp; IP desk receive this admission automatically.</span>
+      </div>
+    </aside>
+  </div>
+
+  <div class="save-bar save-bar--plain">
+    @if (submitted && hasErrors) {
+    <span class="save-error" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      Please fill all the mandatory fields marked with *.
+    </span>
+    }
+    <div class="save-actions ms-auto">
+      <button type="button" class="btn btn-action btn-cancel" (click)="back()" [disabled]="saving">
+        <i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span>
+      </button>
+      <button type="submit" class="btn btn-action btn-save" [disabled]="saving">
+        @if (saving) {
+        <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner>
+        <span>Admitting...</span>
+        } @else {
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>Confirm Admission</span>
+        }
+      </button>
+    </div>
+  </div>
+</form>

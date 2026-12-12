@@ -1,0 +1,4 @@
+
+.status[data-status='Settled'], .status[data-status='Discharged'] { background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success); }
+.status[data-status='Part paid'], .status[data-status='Refund pending'] { background: #fff7e6; border-color: #f3d99b; color: #9a6700; }
+.status[data-status='Admitted'] { background: var(--kpi-blue-soft); border-color: var(--info-border); color: var(--kpi-blue); }

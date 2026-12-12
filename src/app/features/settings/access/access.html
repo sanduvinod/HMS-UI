@@ -1,0 +1,158 @@
+
+<section class="patient-dash mb-4" aria-label="Roles dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-chart-bar" aria-hidden="true"></i><span>Roles Dashboard</span></div>
+  </div>
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load roles: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      {{ view() === 'roles' ? 'Roles' : 'Access audit log' }}
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ view() === 'roles' ? (total() | number) : filteredAudit.length }}</span>
+    </span>
+    <span class="d-inline-flex align-items-center gap-2">
+      @if (canSeeAudit) {
+      <span class="view-switch">
+        <button type="button" class="btn btn-sm" [class.btn-primary]="view() === 'roles'" [class.btn-outline-secondary]="view() !== 'roles'" (click)="view.set('roles')"><i class="pi pi-lock me-1" aria-hidden="true"></i>Roles</button>
+        <button type="button" class="btn btn-sm" [class.btn-primary]="view() === 'audit'" [class.btn-outline-secondary]="view() !== 'audit'" (click)="openAudit()"><i class="pi pi-history me-1" aria-hidden="true"></i>Audit log</button>
+      </span>
+      }
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      @if (view() === 'roles' && canManage) {
+      <button type="button" class="btn btn-primary btn-action" (click)="openRole()"><i class="pi pi-plus" aria-hidden="true"></i><span>New Role</span></button>
+      }
+    </span>
+  </div>
+
+  @if (view() === 'roles') {
+  <hms-filter-bar [search]="search" placeholder="Search by role, description or department..." searchLabel="Search roles" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterRoleDept" [options]="departmentFilterOptions" [ngModel]="departmentFilter" (ngModelChange)="onDepartment($event)" optionLabel="label" optionValue="value" [filter]="config.departments.length > 6" styleClass="w-100 h-44-select" aria-label="Filter by department"></p-select>
+        <label for="filterRoleDept">{{ L.department }}</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterRoleStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterRoleStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="roleColumns" [rows]="roles()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="roles" label="Roles table"
+      [emptyMessage]="hasFilters ? 'No roles match these filters. Change or reset the search.' : 'No roles yet. Create a role and choose its department and permissions.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-r let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-lock" aria-hidden="true"></i></span>
+          <span><b>{{ r.name }}</b>@if (r.isSystem) { <span class="badge bg-primary ms-1">Admin</span> } <small class="text-muted">{{ r.description || 'No description' }}</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="department" let-r>@if (r.department) { <span class="dept-chip">{{ r.department }}</span>@if (r.module) { <small class="text-muted"> Opens {{ r.module }}</small> } } @else { <span class="text-muted">All / any</span> }</ng-template>
+      <ng-template hmsCell="permissions" let-r>{{ r.permissionCount }} permission{{ r.permissionCount === 1 ? '' : 's' }} <small class="text-muted">{{ r.userCount }} user{{ r.userCount === 1 ? '' : 's' }}</small></ng-template>
+      <ng-template hmsCell="status" let-r><span class="status status-pill" [attr.data-status]="r.isActive ? 'Active' : 'Inactive'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn edit" [title]="canManage ? 'Edit role' : 'View role'" [attr.aria-label]="(canManage ? 'Edit ' : 'View ') + r.name" (click)="openRole(r)">
+            <i class="pi" [class.pi-pencil]="canManage" [class.pi-eye]="!canManage" aria-hidden="true"></i><span class="pt-btn-text">{{ canManage ? 'Edit' : 'View' }}</span>
+          </button>
+          <button type="button" class="pt-btn view" title="Role history" [attr.aria-label]="'History of ' + r.name" (click)="openHistory(r)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+  } @else {
+  <hms-filter-bar [search]="auditSearch" placeholder="Search action, performed by or entity..." searchLabel="Search audit log" [hasFilters]="!!auditSearch"
+    [busy]="auditLoading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="auditSearch = $event" (reset)="auditSearch = ''" (refresh)="openAudit()" (exportCsv)="exportAuditCsv()" />
+  @if (auditError()) { <hms-state-block class="d-block mb-3" kind="error" [message]="auditError()" (retry)="openAudit()" /> }
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="auditLoading()">
+    <hms-data-table class="patient-table" [columns]="auditColumns" [rows]="filteredAudit" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50, 100]"
+      [loading]="auditLoading()" noun="events" label="Access audit log table" [emptyMessage]="auditSearch ? 'No audit events match this search.' : 'No audit events recorded yet.'">
+      <ng-template hmsCell="occurredAtUtc" let-a><span class="text-muted">{{ when(a.occurredAtUtc) }}</span></ng-template>
+      <ng-template hmsCell="action" let-a><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ a.action }}</span></ng-template>
+      <ng-template hmsCell="actor" let-a>{{ a.actorUsername || 'system' }}</ng-template>
+      <ng-template hmsCell="entityType" let-a><span class="text-muted">{{ a.entityType }}</span></ng-template>
+      <ng-template hmsCell="details" let-a><span class="text-muted audit-details">{{ details(a.detailsJson) }}</span></ng-template>
+    </hms-data-table>
+  </div>
+  }
+</section>
+
+<p-dialog [visible]="showRole()" (visibleChange)="!$event && closeRole()" [modal]="true" [draggable]="false"
+  [header]="editing() ? (canManage ? 'Edit Role' : 'View Role') : 'Create New Role'" [style]="{ width: '56rem', maxWidth: '96vw' }">
+  <form [formGroup]="roleForm" (ngSubmit)="saveRole()" novalidate id="roleForm">
+    <p class="text-muted small mb-3">A role is created under a department: pick one from the list, or use "Add new department". The department and sidebar module only choose where the user lands; the permissions below decide what they can do.</p>
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input pInputText id="roleName" formControlName="name" class="w-100 h-44" maxlength="100" autocomplete="off" [class.ng-invalid]="!!fieldError('name')" [class.ng-dirty]="submitted()" />
+          <label for="roleName">Role Name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (fieldError('name')) { <small class="field-error text-danger d-block mt-1">{{ fieldError('name') }}</small> }
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input pInputText id="roleDesc" formControlName="description" class="w-100 h-44" maxlength="300" autocomplete="off" />
+          <label for="roleDesc">Description</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <app-pick-or-add inputId="roleDept" label="Department" noun="department" [options]="config.departments" [required]="departmentRequired" [invalid]="!!fieldError('department')" formControlName="department" />
+        @if (fieldError('department')) { <small class="field-error text-danger d-block mt-1">{{ fieldError('department') }}</small> }
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <p-select inputId="roleModule" formControlName="module" [options]="moduleOptions" optionLabel="label" optionValue="value" [filter]="true" filterBy="label" appendTo="body" styleClass="w-100 h-44-select" [class.ng-invalid]="!!fieldError('module')" [class.ng-dirty]="submitted()"></p-select>
+          <label for="roleModule">Sidebar Module</label>
+        </p-floatlabel>
+        @if (fieldError('module')) { <small class="field-error text-danger d-block mt-1">{{ fieldError('module') }}</small> }
+      </div>
+      <div class="col-12 d-flex align-items-center gap-2">
+        <p-toggleswitch inputId="roleActive" formControlName="isActive" />
+        <label for="roleActive" class="mb-0" style="cursor:pointer;">Active role</label>
+      </div>
+    </div>
+
+    <h4 class="h6 mb-2 fw-bold text-uppercase small text-muted">Permissions catalogue</h4>
+    <div class="row g-3">
+      @for (m of modules(); track m) {
+      <div class="col-12 col-md-6">
+        <div class="perm-card">
+          <div class="perm-head">
+            <p-checkbox [binary]="true" [inputId]="'mod_' + m" [ngModel]="moduleAll(m)" [ngModelOptions]="{ standalone: true }" (onChange)="toggleModule(m, $event.checked)" [disabled]="!canManage" />
+            <label class="mb-0" [for]="'mod_' + m" style="cursor:pointer;">{{ m }} Module @if (moduleSome(m)) { <small class="text-muted">(some)</small> }</label>
+          </div>
+          @for (p of inModule(m); track p.code) {
+          <div class="perm-row">
+            <p-checkbox [binary]="true" [inputId]="'perm_' + p.code" [ngModel]="draftPermissions().has(p.code)" [ngModelOptions]="{ standalone: true }" (onChange)="togglePermission(p.code, $event.checked)" [disabled]="!canManage" />
+            <label class="mb-0 text-muted" [for]="'perm_' + p.code" [title]="p.description" style="cursor:pointer;">{{ p.name }}</label>
+          </div>
+          }
+        </div>
+      </div>
+      }
+    </div>
+  </form>
+  <ng-template #footer>
+    @if (canManage && editing() && !editing()!.isSystem) {
+    <button type="button" class="btn btn-outline-danger me-auto" (click)="retire()"><i class="pi pi-trash me-1" aria-hidden="true"></i>Retire Role</button>
+    }
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeRole()"><i class="pi pi-times" aria-hidden="true"></i><span>{{ canManage ? 'Cancel' : 'Close' }}</span></button>
+    @if (canManage) {
+    <button type="submit" form="roleForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>Save Role</span></button>
+    }
+  </ng-template>
+</p-dialog>

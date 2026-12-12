@@ -1,0 +1,9 @@
+.nursing-ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0 0 !important; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--primary-soft); }
+.nursing-ribbon > b { font-size: 15px; }
+.nursing-ribbon > span { flex: 1 1 220px; font-size: 13px; color: var(--ink-2); }
+
+.nursing-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+@media (max-width: 639.98px) {
+  .nursing-tabs { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .nursing-tabs::-webkit-scrollbar { display: none; }
+}

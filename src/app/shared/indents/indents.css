@@ -1,0 +1,4 @@
+
+.indent-desk { margin-bottom: 22px; }
+.indent-desk details { margin: 10px 0; }
+.indent-desk details summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; color: var(--primary); font-weight: 600; font-size: 13px; }

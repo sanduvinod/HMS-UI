@@ -1,0 +1,481 @@
+@if (!invoice && membership.membershipId) {
+  <p class="success no-print">Membership {{membership.membershipId}} · pharmacy savings: {{money(membership.amount)}}. Manual discounts cannot be combined.</p>
+}
+
+<hms-page-header title="Pharmacy" subtitle="Medicines, batches, dispensing and returns." icon="pi-box" class="no-print">
+  <button type="button" class="btn btn-primary h-44-btn d-inline-flex align-items-center gap-1" (click)="switchTab('stock');showReceipt=true">
+    <i class="pi pi-plus"></i>
+    <span>Receive Stock</span>
+  </button>
+</hms-page-header>
+
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+@if (error) {
+  <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+    <i class="pi pi-exclamation-circle fs-5 me-2"></i>
+    <div>{{error}}</div>
+  </div>
+}
+
+<div class="no-print"><app-pharmacy-dashboard [stock]="stockSummary" /></div>
+
+<ul class="nav nav-pills mb-3 gap-2 ph-tabs no-print" role="tablist" aria-label="Pharmacy views">
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='indents'" [attr.aria-selected]="tab==='indents'" (click)="switchTab('indents')"><i class="pi pi-inbox me-2" aria-hidden="true"></i>Indents <span class="ph-tab-count">{{openIndents}}</span></button></li>
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='dispense'" [attr.aria-selected]="tab==='dispense'" (click)="switchTab('dispense')"><i class="pi pi-shopping-cart me-2" aria-hidden="true"></i>Dispensing <span class="ph-tab-count">{{isWalkIn ? 0 : cart.length}}</span></button></li>
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='walkin'" [attr.aria-selected]="tab==='walkin'" (click)="switchTab('walkin')"><i class="pi pi-user-plus me-2" aria-hidden="true"></i>Walk-in <span class="ph-tab-count">{{isWalkIn ? cart.length : 0}}</span></button></li>
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='stock'" [attr.aria-selected]="tab==='stock'" (click)="switchTab('stock')"><i class="pi pi-box me-2" aria-hidden="true"></i>Stock &amp; batches <span class="ph-tab-count">{{stockState().totalAll}}</span></button></li>
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='history'" [attr.aria-selected]="tab==='history'" (click)="switchTab('history')"><i class="pi pi-receipt me-2" aria-hidden="true"></i>Sales &amp; returns <span class="ph-tab-count">{{salesState().salesTotal}}</span></button></li>
+  <li class="nav-item" role="presentation"><button type="button" class="nav-link" role="tab" [class.active]="tab==='catalogue'" [attr.aria-selected]="tab==='catalogue'" (click)="switchTab('catalogue')"><i class="pi pi-database me-2" aria-hidden="true"></i>Catalogue &amp; masters</button></li>
+</ul>
+
+@if (showReceipt) {
+<p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [closable]="true" [closeOnEscape]="true" [blockScroll]="true" [style]="{ width: '56rem', maxWidth: '96vw' }" styleClass="create-dialog" (onHide)="showReceipt = false">
+<ng-template #header>
+<div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="section-icon teal"><i class="pi pi-box" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">Receive a Batch</h2>
+          <p class="text-muted small mb-0">Choose the medicine and the supplier from your lists. Type any part of a name to find it.</p>
+        </div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+</ng-template>
+<form [formGroup]="receiptForm" (ngSubmit)="receive()" novalidate>
+      @if (error) { <div class="alert alert-danger py-2 mb-3" role="alert"><i class="pi pi-exclamation-circle me-2" aria-hidden="true"></i>{{error}}</div> }
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <app-lookup-select inputId="pharmMed" label="Medicine" kind="medicine" formControlName="medicine" [required]="true"
+            [invalid]="receiptSubmitted && receiptForm.controls.medicine.invalid" emptyText="No medicines yet. Add one in Catalogue & masters." />
+        </div>
+        <div class="col-12 col-md-6">
+          <app-lookup-select inputId="pharmSupplier" label="Supplier" kind="supplier" formControlName="supplier" [required]="true"
+            [invalid]="receiptSubmitted && receiptForm.controls.supplier.invalid" emptyText="No suppliers yet. Add one in Catalogue & masters." />
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input id="pharmBatch" pInputText formControlName="batch" maxlength="60" class="w-100"
+              [class.ng-invalid]="receiptSubmitted && receiptForm.controls.batch.invalid" [class.ng-dirty]="receiptSubmitted">
+            <label for="pharmBatch">Batch number <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input id="pharmInvoice" pInputText formControlName="invoice" maxlength="60" class="w-100">
+            <label for="pharmInvoice">Supplier invoice / receipt no.</label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-datepicker
+              inputId="pharmExpiry"
+              formControlName="expiry"
+              dateFormat="yy-mm-dd"
+              dataType="string"
+             
+              [showIcon]="true"
+              iconDisplay="input"
+              [fluid]="true"
+              appendTo="body"
+              styleClass="w-100"
+              inputStyleClass="w-100"
+              [class.ng-invalid]="receiptSubmitted && receiptForm.controls.expiry.invalid"
+              [class.ng-dirty]="receiptSubmitted"
+            />
+            <label for="pharmExpiry">Expiry date <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="pharmQty" pInputText type="number" min="1" max="1000000" step="1" formControlName="quantity" class="w-100">
+            <label for="pharmQty">Quantity (individual units) <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <input id="pharmRate" pInputText type="number" min="0.01" max="1000000" step="0.01" formControlName="rate" class="w-100">
+            <label for="pharmRate">Selling rate per unit (₹) <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+      </div>
+
+      <div class="save-bar shadow-sm mt-4">
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <button type="button" class="btn btn-secondary h-44-btn px-4" [disabled]="receiving" (click)="showReceipt=false">Cancel</button>
+          <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="receiving">
+            @if (receiving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+            <span>Receive Batch</span>
+            <i class="pi pi-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </form>
+</p-dialog>
+}
+@if (invoice) {
+  <div class="invoice-actions no-print ip-print-actions d-flex gap-2 mb-3">
+    <button type="button" class="btn btn-secondary h-44-btn" (click)="invoice=null;tab='history'">Back to sales</button>
+    <button type="button" class="btn btn-primary h-44-btn" (click)="print()">Print / Save PDF</button>
+  </div>
+
+  <article class="card invoice-sheet mb-4">
+    <div class="invoice-brand">
+      <div><h2>{{config.hospital.name}}</h2><p>Pharmacy · {{config.hospital.address}}</p></div>
+      <div class="invoice-type">PHARMACY INVOICE<small>DRAFT FORMAT — TAX RULES PENDING</small></div>
+    </div>
+    <div class="invoice-meta">
+      <div><span>{{invoice.patient.id ? 'PATIENT' : 'CUSTOMER'}}</span><h3>{{invoice.patient.name}}</h3><p>@if (invoice.patient.id) { {{invoice.patient.id}} · }{{invoice.patient.phone || 'No phone given'}}</p><p>Reference: {{invoice.prescription}}</p><p>Sale type: <b>{{invoice.saleType || 'Walk-in'}}</b>@if (invoice.admissionNumber) { · {{invoice.admissionNumber}} }</p></div>
+      <div><b>{{invoice.id}}</b><p>{{invoice.at}}</p></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Medicine / Batch</th><th>Expiry</th><th>Qty / Unit</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody>
+          @for (l of invoice.lines; track (l.id || $index)) {
+            <tr><td>{{l.medicine}}<small class="dx-subline">{{l.batch}}</small></td><td>{{l.expiry}}</td><td>{{l.quantity}} {{l.unit}}</td><td>{{money(l.rate*100)}}</td><td>{{money(l.rate*100*l.quantity)}}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="invoice-bottom">
+      <div>
+        <h3>Payment</h3>
+        @if (invoice.paymentMode) { <p><b>Paid by {{invoice.paymentMode}}</b>@if (invoice.paymentReference) { · Ref {{invoice.paymentReference}} }. Tax is not applied; returns go to quarantine and refunds are reviewed separately.</p> } @else { <p>Collect payment at the counter. Tax and refund handling are not set up in this system yet.</p> }
+        @if (invoice.reason) { <p>Discount reason: {{invoice.reason}}</p> }
+      </div>
+      <div>
+        <div class="amount-row"><span>Subtotal</span><b>{{money(invoice.subtotal)}}</b></div>
+        <div class="amount-row"><span>{{invoice.membershipId ? 'Membership discount' : 'Discount'}}</span><b>− {{money(invoice.discount)}}</b></div>
+        <div class="total-row"><span>Original bill total</span><strong>{{money(invoice.total)}}</strong></div>
+      </div>
+    </div>
+    @if (invoice.returns.length) {
+      <h3>Returns recorded — refund review pending</h3>
+      @for (ret of invoice.returns; track $index) {
+        <p class="report-disclaimer">{{ret.quantity}} unit(s) · {{ret.name}} · {{ret.at}} · {{ret.reason}}</p>
+      }
+    }
+  </article>
+
+  <section class="card form-card pharmacy-return no-print shadow-sm p-4 mb-4">
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="section-icon blue"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+        <div><h2 class="h5 mb-0">Record a Return</h2><p class="text-muted small mb-0">Returned items go to quarantine. They are not added back to saleable stock.</p></div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+    <form [formGroup]="returnForm" (ngSubmit)="recordReturn()" novalidate>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-select inputId="pharmReturnLine" [options]="invoice.lines" formControlName="returnLine" optionLabel="medicine" optionValue="id" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+              [class.ng-invalid]="returnSubmitted && returnForm.controls.returnLine.invalid" [class.ng-dirty]="returnSubmitted">
+              <ng-template #item let-l>{{l.medicine}} · {{l.batch}} · {{l.quantity-l.returned}} returnable</ng-template>
+            </p-select>
+            <label for="pharmReturnLine">Sold batch <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input id="pharmReturnQty" pInputText type="number" min="1" step="1" formControlName="returnQty" class="w-100">
+            <label for="pharmReturnQty">Quantity <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12">
+          <p-floatlabel variant="on">
+            <textarea id="pharmReturnReason" pTextarea formControlName="returnReason" rows="3" maxlength="300" class="w-100"
+              [class.ng-invalid]="returnSubmitted && returnForm.controls.returnReason.invalid" [class.ng-dirty]="returnSubmitted"></textarea>
+            <label for="pharmReturnReason">Return reason <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end align-items-center gap-2 mt-4 pt-3 border-top">
+        <button type="submit" class="btn btn-secondary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+          @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+          <span>Record quarantined return</span>
+        </button>
+      </div>
+    </form>
+  </section>
+} @else if (tab === 'indents') {
+  <app-pharmacy-indents />
+} @else if (tab === 'catalogue') {
+  <app-pharmacy-masters />
+} @else if (tab === 'history') {
+
+  <section class="card directory records-section shadow-sm mb-4">
+      <div class="dash-toolbar records-head">
+        <span class="dash-title"><i class="pi pi-receipt" aria-hidden="true"></i> Sales &amp; Returns <span class="count-pill badge bg-light text-primary border ms-2">{{salesState().salesTotal}}</span></span>
+        <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      </div>
+
+      <hms-filter-bar [search]="salesSearch" placeholder="Search invoice, patient or prescription..." searchLabel="Search sales"
+        [hasFilters]="!!salesSearch || !!salesState().salesFilters.saleType" [busy]="salesState().salesLoading" [actions]="['reset', 'refresh', 'export']"
+        (searchChange)="onSalesSearch($event)" (reset)="resetSales()" (refresh)="refreshSales()" (exportCsv)="exportSalesCsv()">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <p-floatlabel variant="on">
+            <p-select inputId="pharmSalesType" [options]="saleTypes" [ngModel]="salesState().salesFilters.saleType || null" (ngModelChange)="onSalesType($event)" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+            <label for="pharmSalesType">Sale type</label>
+          </p-floatlabel>
+        </div>
+      </hms-filter-bar>
+
+    <div class="card p-0 overflow-hidden border mb-3" [attr.aria-busy]="salesState().salesLoading">
+      <hms-data-table [columns]="salesColumns" [rows]="salesState().sales" [lazy]="true" [numbered]="true" [total]="salesState().salesTotal"
+        [first]="(salesState().salesFilters.page - 1) * salesState().salesFilters.pageSize" [pageSize]="salesState().salesFilters.pageSize" [pageSizeOptions]="[10, 25, 50, 100]"
+        [loading]="salesState().salesLoading" noun="sales" label="Sales and returns table"
+        [emptyMessage]="salesSearch || salesState().salesFilters.saleType ? 'No sales match. Try a different search or clear the filters.' : 'No sales yet. Start a dispensing bill to record the first sale.'"
+        (page)="onSalesPage($event)">
+        <ng-template hmsCell="saleNumber" let-s><span class="record-id">{{ s.saleNumber }}</span></ng-template>
+        <ng-template hmsCell="patientName" let-s><b>{{ s.patientName }}</b></ng-template>
+        <ng-template hmsCell="saleType" let-s><span class="badge bg-light text-primary border">{{ s.saleType || 'Walk-in' }}</span>@if (s.admissionNumber) { <small class="text-muted"> {{ s.admissionNumber }}</small> }</ng-template>
+        <ng-template hmsCell="total" let-s><span class="number">{{ rupees(s.total) }}</span></ng-template>
+        <ng-template hmsCell="paymentMode" let-s>{{ s.paymentMode || '—' }}</ng-template>
+        <ng-template hmsCell="returns" let-s>{{ s.returns.length }}</ng-template>
+        <ng-template hmsCell="actions" let-s>
+          <div class="pt-btn-group">
+            <button type="button" class="pt-btn view" (click)="openServerSale(s)" title="View invoice" aria-label="View sale"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+          </div>
+        </ng-template>
+      </hms-data-table>
+    </div>
+  </section>
+} @else {
+  <div class="pharmacy-layout" [class.has-cart]="counter">
+    <div class="billing-main">
+      @if (tab === 'dispense') {
+        <app-prescription-queue [version]="queueVersion" (picked)="dispenseQueued($event)" />
+        <section class="card form-card shadow-sm p-4 mb-4" [formGroup]="dispenseForm">
+          <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h5 mb-0">Patient &amp; Prescription</h2>
+                <p class="text-muted small mb-0">Dispense against the doctor's prescription. The system does not suggest medicines or doses.</p>
+              </div>
+            </div>
+            <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="pharmDispPatient"
+                  [options]="patients"
+                  formControlName="patientId"
+                  (onChange)="onSalePatient()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [filter]="true"
+                  filterBy="name,phone,id"
+                  [showClear]="true"
+                  appendTo="body"
+                  styleClass="w-100 h-44-select"
+                >
+                  <ng-template #item let-p>{{ p.name }} · {{ p.phone }}</ng-template>
+                </p-select>
+                <label for="pharmDispPatient">Patient <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input id="pharmDispRx" pInputText formControlName="prescription" maxlength="100" (input)="checked=false" class="w-100">
+                <label for="pharmDispRx">Prescription / reference <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <p-select inputId="pharmDispType" [options]="dispenseSaleTypes" formControlName="saleType" (onChange)="onSaleType($event.value)" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+                <label for="pharmDispType">Sale type <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              <p class="text-muted small mb-0 mt-1">OP: an outpatient · IP: an admitted patient. A customer with no prescription goes in the Walk-in tab.</p>
+            </div>
+            @if (saleType === 'IP') {
+              <div class="col-12 col-md-6">
+                <p-floatlabel variant="on">
+                  <p-select inputId="pharmDispAdmission" [options]="patientAdmissions" formControlName="admissionId" (onChange)="checked=false" optionLabel="admissionNumber" optionValue="id"
+                    [loading]="pdState().admissionsLoading" [emptyMessage]="patientId ? 'This patient has no active admission' : 'Choose the patient first'" appendTo="body" styleClass="w-100 h-44-select">
+                    <ng-template #item let-a>{{ a.admissionNumber }} · bed {{ a.bedNumber || '—' }} · {{ a.doctorName }}</ng-template>
+                  </p-select>
+                  <label for="pharmDispAdmission">Admission <span class="text-danger">*</span></label>
+                </p-floatlabel>
+              </div>
+            }
+          </div>
+          @if (rx) {
+            <div class="border rounded p-3 mt-3" role="status">
+              <div class="small text-muted mb-2">{{ rx.prescriptionNumber }} · {{ rx.doctorName }}. Add each medicine from the stock list below and set its quantity.</div>
+              @for (m of rx.items; track $index) {
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 py-1">
+                  <span><b>{{ m.medicineName }}</b> · {{ m.quantity - m.dispensedQuantity }} to give<small class="text-muted"> · {{ m.dose }} {{ m.frequency }} · {{ m.duration }}@if (m.instructions) { · {{ m.instructions }} }</small></span>
+                  <button type="button" class="btn btn-sm btn-light border" (click)="onStockSearch(m.medicineName)">Find in stock</button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (tab === 'walkin') {
+        <section class="card form-card shadow-sm p-4 mb-4" [formGroup]="dispenseForm">
+          <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <span class="step-badge">01</span>
+              <span class="section-icon teal"><i class="pi pi-user-plus" aria-hidden="true"></i></span>
+              <div>
+                <h2 class="h5 mb-0">Walk-in customer</h2>
+                <p class="text-muted small mb-0">Someone at the counter asking for medicine. No patient registration or prescription is needed; name and phone are optional.</p>
+              </div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input id="pharmWalkName" pInputText formControlName="customerName" maxlength="150" autocomplete="off" class="w-100">
+                <label for="pharmWalkName">Customer name</label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <input id="pharmWalkPhone" pInputText formControlName="customerPhone" maxlength="20" inputmode="tel" autocomplete="off" class="w-100"
+                  [class.ng-invalid]="dispenseForm.controls.customerPhone.invalid" [class.ng-dirty]="dispenseForm.controls.customerPhone.dirty">
+                <label for="pharmWalkPhone">Phone</label>
+              </p-floatlabel>
+              @if (dispenseForm.controls.customerPhone.invalid) { <p class="field-error text-danger small mb-0 mt-1">Use digits, spaces, + ( ) or - only.</p> }
+            </div>
+            <div class="col-12">
+              <p-floatlabel variant="on">
+                <input id="pharmWalkRef" pInputText formControlName="prescription" maxlength="100" class="w-100">
+                <label for="pharmWalkRef">Note (optional)</label>
+              </p-floatlabel>
+              <p class="text-muted small mb-0 mt-1">Left blank, the bill is recorded as "Over the counter". Add a note such as the complaint or a doctor's name if the customer mentions one.</p>
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (counter) {
+        <section class="card form-card shadow-sm p-4 mb-4">
+          <div class="card-title mb-3 pb-2 border-bottom"><h2 class="h5 mb-0">{{ isWalkIn ? 'Walk-in bill' : 'Dispensing draft' }}</h2></div>
+          <hms-data-table [columns]="cartColumns" [rows]="cart" [paginator]="false" trackKey="batchId" noun="items" label="Dispensing draft" emptyMessage="Add items from the stock list">
+            <ng-template hmsCell="batch" let-l><b>{{batch(l.batchId).medicine}}</b><small class="dx-subline d-block text-muted">{{batch(l.batchId).batch}} · {{batch(l.batchId).stock}} available</small>@if ($any(batch(l.batchId)).location) { <small class="dx-subline d-block text-muted"><i class="pi pi-map-marker me-1" aria-hidden="true"></i>{{$any(batch(l.batchId)).location}}</small> }</ng-template>
+            <ng-template hmsCell="quantity" let-l><input pInputText class="qty-input p-inputtext-sm d-inline-block text-center" style="width: 70px;" type="number" min="1" [max]="batch(l.batchId).stock" step="1" [(ngModel)]="l.quantity" (ngModelChange)="checked=false" [attr.aria-label]="'Quantity for '+batch(l.batchId).batch"></ng-template>
+            <ng-template hmsCell="amount" let-l>{{money(batch(l.batchId).rate*100*(l.quantity||0))}}</ng-template>
+            <ng-template hmsCell="actions" let-l><button type="button" class="btn btn-sm btn-light border action-btn text-danger" [attr.aria-label]="'Remove '+batch(l.batchId).batch" (click)="remove(l.batchId)"><i class="pi pi-times" aria-hidden="true"></i></button></ng-template>
+          </hms-data-table>
+        </section>
+      }
+
+      <section class="card directory records-section shadow-sm mb-4">
+      <div class="dash-toolbar records-head">
+        <span class="dash-title"><i class="pi pi-box" aria-hidden="true"></i> Medicine &amp; Batch Directory <span class="count-pill badge bg-light text-primary border ms-2">{{stockState().total}}</span></span>
+        <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      </div>
+
+      <hms-filter-bar [search]="search" placeholder="Search medicine, code, batch, manufacturer or rack..." searchLabel="Search pharmacy stock"
+        [hasFilters]="!!search || !!filter" [busy]="stockLoading" [actions]="['reset', 'refresh', 'export']"
+        (searchChange)="onStockSearch($event)" (reset)="resetStockFilters()" (refresh)="refreshList()" (exportCsv)="exportCsv()">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <p-floatlabel variant="on">
+            <p-select inputId="pharmStockStatusFilter" [options]="statusOptions" [ngModel]="filter || null" (ngModelChange)="onStockStatus($event)" [showClear]="true" ariaLabel="Stock status" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+            <label for="pharmStockStatusFilter">Stock status</label>
+          </p-floatlabel>
+        </div>
+      </hms-filter-bar>
+
+        @if (stockState().error) { <hms-state-block class="d-block mb-3" kind="error" [message]="stockState().error!" (retry)="refreshList()" /> }
+
+        <div class="card p-0 overflow-hidden border mb-3" [attr.aria-busy]="stockState().loading">
+          @if (counter) {
+          <hms-data-table [columns]="stockColumns" [rows]="stockState().items" [lazy]="true" [numbered]="true" [total]="stockState().total"
+            [first]="(stockState().filters.page - 1) * stockState().filters.pageSize" [pageSize]="stockState().filters.pageSize" [pageSizeOptions]="pageSizeOptions"
+            [loading]="stockState().loading" noun="batches" label="Medicine and batch directory" [emptyMessage]="stockEmpty" (page)="onStockPage($event)">
+        <ng-template hmsCell="batch" let-b><b>{{ b.medicineName }}</b> <small class="text-muted">{{ b.batchNumber }} · {{ b.form }}@if (b.majorCategoryName) { · {{ b.majorCategoryName }} }</small></ng-template>
+        <ng-template hmsCell="storageLabel" let-b>@if (b.storageLabel) { <i class="pi pi-map-marker me-1 text-muted" aria-hidden="true"></i>{{ b.storageLabel }} } @else { <span class="text-muted">Not set</span> }</ng-template>
+        <ng-template hmsCell="expiryDate" let-b>{{ b.expiryDate }}</ng-template>
+        <ng-template hmsCell="quantity" let-b>{{ b.quantity }} {{ b.unit }}</ng-template>
+        <ng-template hmsCell="rate" let-b><span class="number">{{ money(b.rate * 100) }}</span></ng-template>
+        <ng-template hmsCell="status" let-b><span class="status" [attr.data-status]="b.status">{{ b.status }}</span></ng-template>
+            <ng-template hmsCell="actions" let-b>
+              <div class="pt-btn-group">
+                <button type="button" class="pt-btn edit" [disabled]="b.expiryDate < today || b.quantity < 1" (click)="add(b)" title="Add batch to cart" aria-label="Add batch"><i class="pi pi-plus" aria-hidden="true"></i><span class="pt-btn-text">Add</span></button>
+              </div>
+            </ng-template>
+          </hms-data-table>
+          } @else {
+          <hms-data-table [columns]="stockColumns" [rows]="stockState().items" [lazy]="true" [numbered]="true" [total]="stockState().total"
+            [first]="(stockState().filters.page - 1) * stockState().filters.pageSize" [pageSize]="stockState().filters.pageSize" [pageSizeOptions]="pageSizeOptions"
+            [loading]="stockState().loading" noun="batches" label="Medicine and batch directory" [emptyMessage]="stockEmpty" (page)="onStockPage($event)">
+        <ng-template hmsCell="batch" let-b><b>{{ b.medicineName }}</b> <small class="text-muted">{{ b.batchNumber }} · {{ b.form }}@if (b.majorCategoryName) { · {{ b.majorCategoryName }} }</small></ng-template>
+        <ng-template hmsCell="storageLabel" let-b>@if (b.storageLabel) { <i class="pi pi-map-marker me-1 text-muted" aria-hidden="true"></i>{{ b.storageLabel }} } @else { <span class="text-muted">Not set</span> }</ng-template>
+        <ng-template hmsCell="expiryDate" let-b>{{ b.expiryDate }}</ng-template>
+        <ng-template hmsCell="quantity" let-b>{{ b.quantity }} {{ b.unit }}</ng-template>
+        <ng-template hmsCell="rate" let-b><span class="number">{{ money(b.rate * 100) }}</span></ng-template>
+        <ng-template hmsCell="status" let-b><span class="status" [attr.data-status]="b.status">{{ b.status }}</span></ng-template>
+          </hms-data-table>
+          }
+        </div>
+        <p class="ip-rule mb-0">Batches are sorted by medicine, then earliest expiry. Check the selected batch before dispensing; expired or unavailable stock is blocked.</p>
+      </section>
+
+      @if (tab === 'stock' && stockState().recent.length) {
+        <section class="card form-card shadow-sm p-4 mb-4">
+          <div class="card-title mb-3 pb-2 border-bottom"><h2 class="h5 mb-0">Stock receipts</h2></div>
+          <ul class="ip-timeline mb-0">@for (row of stockState().recent; track row.id) { <li>{{row.receivedAtUtc | date:'dd MMM yyyy, h:mm a'}} · {{row.receivedQuantity}} {{row.unit}} · {{row.medicineName}} · {{row.batchNumber}} · {{row.supplier}}@if (row.invoiceReference) { · Inv {{row.invoiceReference}} }</li> }</ul>
+        </section>
+      }
+    </div>
+
+    @if (counter) {
+      <aside class="card bill-summary" [formGroup]="dispenseForm">
+        <div class="summary-top"><span class="eyebrow">DISPENSING SUMMARY</span><h2>Review the bill</h2></div>
+        <div class="summary-body">
+          <div class="amount-row"><span>Subtotal</span><b>{{money(totals?.subtotal||0)}}</b></div>
+          <div class="mb-2">
+            <p-floatlabel variant="on">
+              <input id="pharmDiscount" pInputText type="number" min="0" step="0.01" formControlName="discount" (input)="checked=false" class="w-100">
+              <label for="pharmDiscount">Discount (₹)</label>
+            </p-floatlabel>
+          </div>
+          @if (discount > 0) {
+            <div class="mb-2">
+              <p-floatlabel variant="on">
+                <textarea id="pharmDiscountReason" pTextarea formControlName="reason" rows="2" maxlength="250" class="w-100"></textarea>
+                <label for="pharmDiscountReason">Discount reason <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          }
+          <div class="total-row mb-3"><span>Bill total</span><strong>{{money(totals?.total||0)}}</strong></div>
+          @if (cart.length && !totals) { <p class="field-error text-danger small">Check quantities, stock availability and discount.</p> }
+          <div class="mb-2">
+            <p-floatlabel variant="on">
+              <p-select inputId="pharmPayMode" [options]="['Cash','UPI','Card','Bank transfer']" formControlName="payMode" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+              <label for="pharmPayMode">Payment mode <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          @if (payMode && payMode !== 'Cash') {
+            <div class="mb-2">
+              <p-floatlabel variant="on">
+                <input id="pharmPayRef" pInputText formControlName="payReference" maxlength="100" class="w-100">
+                <label for="pharmPayRef">Transaction reference <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          }
+          <div class="d-flex align-items-start gap-2 mb-3">
+            <p-checkbox inputId="pharmDispCheck" [binary]="true" formControlName="checked" />
+            <label for="pharmDispCheck" class="small mb-0" style="cursor:pointer;">{{ isWalkIn ? 'Items, batches and quantities checked.' : 'Patient, items, batches and quantities checked.' }}</label>
+          </div>
+          <button type="button" class="btn btn-primary w-100 h-44-btn d-inline-flex align-items-center justify-content-center gap-2" [disabled]="saving || !checked || !cart.length" (click)="complete()">
+            @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+            <span>{{ isWalkIn ? 'Sell &amp; print invoice' : 'Dispense &amp; print invoice' }}</span>
+          </button>
+          <p class="preview-footnote mt-2">Reduces batch stock on the server and records the payment in the day's cash.</p>
+        </div>
+      </aside>
+    }
+  </div>
+}

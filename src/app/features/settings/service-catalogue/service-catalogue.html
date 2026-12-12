@@ -1,0 +1,139 @@
+@if (error()) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-center mb-4" role="alert">
+    <span>Failed to load services: {{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Retry</button>
+  </div>
+}
+
+<section class="card directory records-section shadow-sm mb-4" aria-label="Extra services">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-list" aria-hidden="true"></i> Extra Services
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ services().length }}</span>
+    </span>
+    @if (canServices) {
+    <button type="button" class="btn btn-primary btn-action" (click)="openService()"><i class="pi pi-plus" aria-hidden="true"></i><span>Add Service</span></button>
+    }
+  </div>
+  <p class="text-muted small mb-3">The service list OP and IP billing price from. Services staff create while billing appear here straight away; edit or delete them as needed.</p>
+
+  <hms-filter-bar [search]="search()" placeholder="Search by service or category..." searchLabel="Search services" [hasFilters]="!!search() || !!categoryFilter()" [busy]="loading()" [actions]="['reset']"
+    (searchChange)="onSearch($event)" (reset)="onSearch(''); onCategoryFilter('')">
+    <div class="col-6 col-lg-3">
+      <p-select [options]="categoryOptions()" [ngModel]="categoryFilter()" (ngModelChange)="onCategoryFilter($event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by category"></p-select>
+    </div>
+  </hms-filter-bar>
+
+  @if (canServices) {
+  <div class="card p-0 overflow-hidden border">
+    <hms-data-table [columns]="columns" [rows]="filtered()" [numbered]="true" [loading]="loading()" [pageSize]="pageSize" [pageSizeOptions]="[10, 25, 50]" noun="services" label="Extra services table"
+      [emptyMessage]="services().length ? 'No services match the search.' : 'No services yet.'">
+      <ng-template hmsCell="name" let-s><b>{{ s.name }}</b>@if (s.isRegistrationFee) { <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-2" title="Added automatically to a patient's first OP bill (by mobile number)">Auto · first visit</span> }</ng-template>
+      <ng-template hmsCell="category" let-s>{{ s.category }}</ng-template>
+      <ng-template hmsCell="price" let-s><b>{{ money(s.price) }}</b></ng-template>
+      <ng-template hmsCell="isActive" let-s><span class="status" [attr.data-status]="s.isActive ? 'Active' : 'Inactive'">{{ s.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="addedBy" let-s><span class="text-muted">{{ s.addedBy || '—' }}</span></ng-template>
+      <ng-template hmsCell="addedOnUtc" let-s><span class="text-muted">{{ s.addedOnUtc | date: 'dd MMM yyyy' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-s>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn edit" [attr.aria-label]="'Edit ' + s.name" (click)="openService(s)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span></button>
+          @if (!s.isRegistrationFee) {
+          <button type="button" class="pt-btn delete" [attr.aria-label]="'Delete ' + s.name" (click)="deleteService(s)"><i class="pi pi-trash" aria-hidden="true"></i><span class="pt-btn-text">Delete</span></button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+  } @else {
+  <div class="card p-0 overflow-hidden border">
+    <hms-data-table [columns]="columns" [rows]="filtered()" [numbered]="true" [loading]="loading()" [pageSize]="pageSize" [pageSizeOptions]="[10, 25, 50]" noun="services" label="Extra services table"
+      [emptyMessage]="services().length ? 'No services match the search.' : 'No services yet.'">
+      <ng-template hmsCell="name" let-s><b>{{ s.name }}</b>@if (s.isRegistrationFee) { <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-2" title="Added automatically to a patient's first OP bill (by mobile number)">Auto · first visit</span> }</ng-template>
+      <ng-template hmsCell="category" let-s>{{ s.category }}</ng-template>
+      <ng-template hmsCell="price" let-s><b>{{ money(s.price) }}</b></ng-template>
+      <ng-template hmsCell="isActive" let-s><span class="status" [attr.data-status]="s.isActive ? 'Active' : 'Inactive'">{{ s.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="addedBy" let-s><span class="text-muted">{{ s.addedBy || '—' }}</span></ng-template>
+      <ng-template hmsCell="addedOnUtc" let-s><span class="text-muted">{{ s.addedOnUtc | date: 'dd MMM yyyy' }}</span></ng-template>
+    </hms-data-table>
+  </div>
+  }
+</section>
+
+<section class="card directory records-section shadow-sm mb-4" aria-label="Service categories">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-tags" aria-hidden="true"></i> Categories
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ categories().length }}</span>
+    </span>
+    @if (canCategories) {
+    <button type="button" class="btn btn-primary btn-action" (click)="openCategory()"><i class="pi pi-plus" aria-hidden="true"></i><span>Add Category</span></button>
+    }
+  </div>
+  <p class="text-muted small mb-2">Groups for the services above. A category can be deleted once no service uses it.</p>
+  <ul class="cat-list">
+    @for (c of categories(); track c) {
+    <li>
+      <span><b>{{ c }}</b> <span class="text-muted small ms-2">{{ categoryCounts().get(c) || 0 }} service(s)</span></span>
+      @if (canCategories && !isBuiltIn(c)) {
+      <div class="pt-btn-group">
+        <button type="button" class="pt-btn edit" [attr.aria-label]="'Rename ' + c" (click)="openCategory(c)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span></button>
+        <button type="button" class="pt-btn delete" [attr.aria-label]="'Delete ' + c" (click)="deleteCategory(c)"><i class="pi pi-trash" aria-hidden="true"></i><span class="pt-btn-text">Delete</span></button>
+      </div>
+      }
+    </li>
+    } @empty {
+    <li class="text-muted">No categories yet.</li>
+    }
+  </ul>
+</section>
+
+<p-dialog [visible]="serviceOpen()" (visibleChange)="!$event && serviceOpen.set(false)" [modal]="true" [draggable]="false"
+  [header]="editingService() ? 'Edit Service' : 'Add Service'" [style]="{ width: '36rem', maxWidth: '94vw' }">
+  <form (ngSubmit)="saveService()" id="serviceForm" class="pt-3" novalidate>
+    <div class="row g-3">
+      <div class="col-12">
+        <p-floatlabel variant="on">
+          <input pInputText id="svc-name" name="svcName" [(ngModel)]="svcName" class="w-100 h-44" maxlength="150" autocomplete="off" [disabled]="!!editingService()?.isRegistrationFee" />
+          <label for="svc-name">Service Name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-7">
+        <p-floatlabel variant="on">
+          <p-select inputId="svc-cat" name="svcCategory" [(ngModel)]="svcCategory" [options]="pickOptions()" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" appendTo="body" [disabled]="!!editingService()?.isRegistrationFee"></p-select>
+          <label for="svc-cat">Category <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-5">
+        <p-floatlabel variant="on">
+          <input pInputText id="svc-price" name="svcPrice" type="number" min="0" step="0.01" [(ngModel)]="svcPrice" class="w-100 h-44" (focus)="$any($event.target).select()" />
+          <label for="svc-price">Price (₹) <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 d-flex align-items-center gap-2">
+        <p-toggleswitch inputId="svc-active" name="svcActive" [(ngModel)]="svcActive" />
+        <label for="svc-active" class="mb-0" style="cursor:pointer;">Active (available in billing)</label>
+      </div>
+      @if (editingService()?.isRegistrationFee) { <div class="col-12"><small class="text-muted">The registration fee is charged once, on a patient's first OP bill (by mobile number). Only its price and status can be changed; it cannot be deleted. Set it to inactive to stop charging it.</small></div> }
+      @if (svcError()) { <div class="col-12"><small class="field-error text-danger">{{ svcError() }}</small></div> }
+    </div>
+  </form>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="serviceOpen.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" form="serviceForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ editingService() ? 'Save Changes' : 'Add Service' }}</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="categoryOpen()" (visibleChange)="!$event && categoryOpen.set(false)" [modal]="true" [draggable]="false"
+  [header]="editingCategory() ? 'Rename Category' : 'Add Category'" [style]="{ width: '28rem', maxWidth: '94vw' }">
+  <form (ngSubmit)="saveCategory()" id="categoryForm" class="pt-3" novalidate>
+    <p-floatlabel variant="on">
+      <input pInputText id="cat-name" name="catName" [(ngModel)]="catName" class="w-100 h-44" maxlength="80" autocomplete="off" />
+      <label for="cat-name">Category Name <span class="text-danger">*</span></label>
+    </p-floatlabel>
+    @if (catError()) { <small class="field-error text-danger d-block mt-2">{{ catError() }}</small> }
+  </form>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="categoryOpen.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" form="categoryForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ editingCategory() ? 'Save Changes' : 'Add Category' }}</span></button>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,361 @@
+<div class="sa-container">
+
+  <div class="page-heading d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <h1 class="h2 mb-1">Platform Dashboard</h1>
+      <p class="subtitle text-muted mb-0">Monitor hospitals, subscriptions, revenue and platform usage.</p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+
+      <div class="position-relative">
+        <button
+          type="button"
+          class="btn btn-outline-secondary h-44-btn d-inline-flex align-items-center gap-2 px-3"
+          (click)="dateFilterMenuOpen = !dateFilterMenuOpen"
+          [attr.aria-expanded]="dateFilterMenuOpen"
+        >
+          <i class="pi pi-calendar" aria-hidden="true"></i>
+          <span>{{ dateRangeDisplayText }}</span>
+          <i class="pi pi-chevron-down small" aria-hidden="true"></i>
+        </button>
+
+        @if (dateFilterMenuOpen) {
+          <div class="date-picker-menu shadow-lg p-3 rounded border position-absolute end-0 mt-2 z-3">
+            <div class="d-flex flex-column gap-1 mb-2">
+              @for (opt of periodOptions; track opt.key) {
+                <button
+                  type="button"
+                  class="btn btn-sm text-start py-1 px-2 rounded"
+                  [class.btn-primary]="selectedPeriod === opt.key"
+                  [class.btn-light]="selectedPeriod !== opt.key"
+                  (click)="setDatePeriod(opt.key)"
+                >
+                  {{ opt.label }}
+                </button>
+              }
+            </div>
+
+            @if (selectedPeriod === 'custom') {
+              <div class="border-top pt-2 mt-2">
+                <div class="mb-2">
+                  <label for="dashFromDate" class="form-label small text-muted mb-1">From:</label>
+                  <p-datepicker inputId="dashFromDate" [(ngModel)]="customFromDate" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" />
+                </div>
+                <div class="mb-2">
+                  <label for="dashToDate" class="form-label small text-muted mb-1">To:</label>
+                  <p-datepicker inputId="dashToDate" [(ngModel)]="customToDate" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" />
+                </div>
+                <button type="button" class="btn btn-primary btn-sm w-100" (click)="applyCustomRange()">
+                  Apply Range
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-refresh h-44-btn d-inline-flex align-items-center gap-2 px-3"
+        (click)="loadData()"
+        title="Refresh live metrics"
+        [disabled]="loading"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="loading" aria-hidden="true"></i>
+        <span>Refresh</span>
+      </button>
+
+      <a
+        class="btn btn-primary h-44-btn d-inline-flex align-items-center gap-2 px-3"
+        routerLink="/superadmin/hospitals/onboard"
+      >
+        <i class="pi pi-building" aria-hidden="true"></i>
+        <span>Onboard Hospital</span>
+      </a>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="alert alert-danger d-flex align-items-center justify-content-between mb-4" role="alert">
+      <div class="d-flex align-items-center gap-2">
+        <i class="pi pi-exclamation-triangle fs-4"></i>
+        <span>{{ error }}</span>
+      </div>
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="loadData()">Retry</button>
+    </div>
+  }
+
+  <section class="kpi-grid mb-4">
+
+    <div class="summary-card kpi-card cursor-pointer" (click)="navigateTo('/superadmin/hospitals')">
+      <div class="summary-icon blue">
+        <i class="pi pi-building" aria-hidden="true"></i>
+      </div>
+      <div class="w-100">
+        <span class="stat-label">Total Hospitals</span>
+        <div class="d-flex align-items-baseline justify-content-between">
+          <strong class="fs-4">{{ stats?.totalHospitals ?? 0 }}</strong>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">
+            +{{ stats?.newlyOnboardedThisMonth ?? 0 }} this month
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-card kpi-card cursor-pointer" (click)="navigateTo('/superadmin/hospitals')">
+      <div class="summary-icon teal">
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+      </div>
+      <div class="w-100">
+        <span class="stat-label">Active Hospitals</span>
+        <div class="d-flex align-items-baseline justify-content-between">
+          <strong class="fs-4">{{ stats?.activeHospitals ?? 0 }}</strong>
+          <span class="badge bg-success-subtle text-success border border-success-subtle small">
+            LIVE
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-card kpi-card cursor-pointer" (click)="navigateTo('/superadmin/subscriptions')">
+      <div class="summary-icon sand">
+        <i class="pi pi-clock" aria-hidden="true"></i>
+      </div>
+      <div class="w-100">
+        <span class="stat-label">Expiring Soon (7d)</span>
+        <div class="d-flex align-items-baseline justify-content-between">
+          <strong class="fs-4 text-warning">{{ stats?.expiringIn7Days ?? stats?.subscriptionsExpiringSoon ?? 0 }}</strong>
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle small">
+            Action
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-card kpi-card cursor-pointer" (click)="navigateTo('/superadmin/subscriptions')">
+      <div class="summary-icon rose">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      </div>
+      <div class="w-100">
+        <span class="stat-label">Expired</span>
+        <div class="d-flex align-items-baseline justify-content-between">
+          <strong class="fs-4 text-danger">{{ stats?.expiredSubscriptions ?? 0 }}</strong>
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle small">
+            {{ stats?.expiredSubscriptions ? 'Suspended' : 'Clear' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-card kpi-card cursor-pointer" (click)="navigateTo('/superadmin/plans')">
+      <div class="summary-icon purple">
+        <i class="pi pi-layers" aria-hidden="true"></i>
+      </div>
+      <div class="w-100">
+        <span class="stat-label">Total Plans</span>
+        <div class="d-flex align-items-baseline justify-content-between">
+          <strong class="fs-4">{{ stats?.totalSubscriptionPlans ?? 0 }}</strong>
+          <span class="badge bg-light text-dark border small">
+            {{ stats?.activeSubscriptionPlans ?? stats?.totalSubscriptionPlans ?? 0 }} Active
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="charts-row mb-4">
+
+    <div class="card shadow-sm p-4 analytics-card revenue-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="pi pi-chart-line text-primary fs-5"></i>
+          <h3 class="h6 mb-0">Revenue Overview</h3>
+        </div>
+        <span class="badge bg-light text-primary border">This Month</span>
+      </div>
+
+      <div class="d-flex align-items-baseline gap-3 mb-3">
+        <span class="fs-2 fw-bold text-dark">
+          {{ formatCurrency(stats?.revenueInPeriod ?? stats?.monthlyRevenue ?? 0) }}
+        </span>
+        <span class="badge bg-success-subtle text-success border border-success-subtle">
+          <i class="pi pi-arrow-up-right me-1"></i>{{ stats?.revenueGrowthPercent ?? 100 }}% vs previous
+        </span>
+      </div>
+
+      <div class="chart-canvas-wrap position-relative">
+        <svg class="revenue-svg w-100" viewBox="0 0 500 160" preserveAspectRatio="none" style="height: 160px;">
+          <defs>
+            <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style="stop-color: var(--chart-2); stop-opacity: 0.25"/>
+              <stop offset="100%" style="stop-color: var(--chart-2); stop-opacity: 0.01"/>
+            </linearGradient>
+          </defs>
+
+          <line x1="20" y1="20" x2="480" y2="20" stroke="var(--chart-grid)" stroke-width="1"/>
+          <line x1="20" y1="50" x2="480" y2="50" stroke="var(--chart-grid)" stroke-width="1"/>
+          <line x1="20" y1="80" x2="480" y2="80" stroke="var(--chart-grid)" stroke-width="1"/>
+          <line x1="20" y1="110" x2="480" y2="110" stroke="var(--chart-grid)" stroke-width="1"/>
+          <line x1="20" y1="140" x2="480" y2="140" stroke="var(--chart-track)" stroke-width="1"/>
+
+          <path [attr.d]="revenueChartArea" fill="url(#revenueGrad)"/>
+          <path [attr.d]="revenueChartPath" fill="none" stroke="var(--chart-2)" stroke-width="3" stroke-linecap="round"/>
+
+          @if (revenuePeakPoint) {
+            <circle [attr.cx]="revenuePeakPoint.x" [attr.cy]="revenuePeakPoint.y" r="5" fill="var(--chart-2)" stroke="var(--surface)" stroke-width="2"/>
+          }
+        </svg>
+
+        <div class="d-flex justify-content-between text-muted small mt-2">
+          @for (lbl of revenueChartLabels; track lbl) {
+            <span>{{ lbl }}</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm p-4 analytics-card status-donut-card">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <i class="pi pi-chart-pie text-primary fs-5"></i>
+        <h3 class="h6 mb-0">Hospitals by Status</h3>
+      </div>
+
+      <div class="donut-content-layout d-flex align-items-center justify-content-center gap-4">
+
+        <div class="donut-wrapper position-relative" style="width: 140px; height: 140px;">
+          <svg class="donut-svg w-100 h-100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" fill="none" class="sa-donut-track" stroke-width="12" />
+            <circle
+              cx="50" cy="50" r="40"
+              fill="none"
+              class="sa-donut-active"
+              stroke-width="12"
+              [attr.stroke-dasharray]="donutActiveLength + ' ' + (donutCircumference - donutActiveLength)"
+              [attr.stroke-dashoffset]="donutActiveOffset"
+              transform="rotate(-90 50 50)"
+            />
+            <circle
+              cx="50" cy="50" r="40"
+              fill="none"
+              class="sa-donut-expiring"
+              stroke-width="12"
+              [attr.stroke-dasharray]="donutExpiringLength + ' ' + (donutCircumference - donutExpiringLength)"
+              [attr.stroke-dashoffset]="donutExpiringOffset"
+              transform="rotate(-90 50 50)"
+            />
+            <circle
+              cx="50" cy="50" r="40"
+              fill="none"
+              class="sa-donut-expired"
+              stroke-width="12"
+              [attr.stroke-dasharray]="donutInactiveLength + ' ' + (donutCircumference - donutInactiveLength)"
+              [attr.stroke-dashoffset]="donutInactiveOffset"
+              transform="rotate(-90 50 50)"
+            />
+          </svg>
+
+          <div class="position-absolute top-50 start-50 translate-middle text-center">
+            <span class="fs-4 fw-bold text-dark d-block">{{ stats?.totalHospitals ?? 0 }}</span>
+            <span class="text-muted small" style="font-size: 12px;">Tenants</span>
+          </div>
+        </div>
+
+        <div class="donut-legend-list d-flex flex-column gap-2">
+          <div class="d-flex align-items-center gap-2 small">
+            <span class="legend-bullet green-bullet"></span>
+            <span class="text-muted">Active:</span>
+            <strong>{{ stats?.hospitalsByStatus?.activeCount ?? stats?.activeHospitals ?? 0 }}</strong>
+          </div>
+          <div class="d-flex align-items-center gap-2 small">
+            <span class="legend-bullet yellow-bullet"></span>
+            <span class="text-muted">Expiring:</span>
+            <strong>{{ stats?.hospitalsByStatus?.expiringSoonCount ?? stats?.expiringIn7Days ?? 0 }}</strong>
+          </div>
+          <div class="d-flex align-items-center gap-2 small">
+            <span class="legend-bullet red-bullet"></span>
+            <span class="text-muted">Inactive:</span>
+            <strong>{{ stats?.hospitalsByStatus?.inactiveCount ?? stats?.suspendedHospitals ?? 0 }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm p-4 analytics-card location-card">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <i class="pi pi-map-marker text-primary fs-5"></i>
+        <h3 class="h6 mb-0">Hospitals by Location</h3>
+      </div>
+
+      <div class="location-body-layout">
+        <div class="location-state-list d-flex flex-column gap-2">
+          @for (loc of stats?.hospitalsByLocation || []; track loc.state) {
+            <div class="d-flex justify-content-between align-items-center pb-1 border-bottom small">
+              <span class="text-muted">{{ loc.state }}</span>
+              <strong class="badge bg-light text-dark border">{{ loc.count }}</strong>
+            </div>
+          }
+          @if (!stats?.hospitalsByLocation?.length) {
+            <div class="d-flex justify-content-between align-items-center pb-1 border-bottom small">
+              <span class="text-muted">Active Regions</span>
+              <strong class="badge bg-light text-dark border">{{ stats?.totalHospitals ?? 0 }}</strong>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row g-4 mb-4">
+
+    <div class="col-12 col-lg-6">
+      <div class="card shadow-sm p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <i class="pi pi-building text-primary fs-5"></i>
+            <h3 class="h6 mb-0">Recent Onboarded Hospitals</h3>
+          </div>
+          <a class="btn btn-sm btn-link text-primary text-decoration-none" routerLink="/superadmin/hospitals">
+            View All →
+          </a>
+        </div>
+
+        <hms-data-table [columns]="hospitalColumns" [rows]="stats?.recentHospitals || []" [numbered]="true" [paginator]="false" [loading]="loading" noun="hospitals" label="Recently onboarded hospitals"
+          emptyMessage="No hospitals registered yet. Click + Onboard Hospital to add one.">
+          <ng-template hmsCell="name" let-h><span class="fw-semibold">{{ h.name }}</span> <small class="text-muted font-monospace">{{ h.code }}</small></ng-template>
+          <ng-template hmsCell="plan" let-h><span class="badge bg-light text-dark border">{{ h.subscriptionPlanName || 'Starter' }}</span></ng-template>
+          <ng-template hmsCell="onboarded" let-h><span class="text-muted small">{{ formatDate(h.createdAtUtc) }}</span></ng-template>
+          <ng-template hmsCell="status" let-h>
+            <span class="badge" [class.bg-success-subtle]="h.isActive" [class.text-success]="h.isActive" [class.bg-secondary-subtle]="!h.isActive" [class.text-secondary]="!h.isActive">{{ h.isActive ? 'Active' : 'Inactive' }}</span>
+          </ng-template>
+        </hms-data-table>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card shadow-sm p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <i class="pi pi-clock text-warning fs-5"></i>
+            <h3 class="h6 mb-0">Upcoming Expiries</h3>
+          </div>
+          <a class="btn btn-sm btn-link text-primary text-decoration-none" routerLink="/superadmin/subscriptions">
+            View All →
+          </a>
+        </div>
+
+        <hms-data-table [columns]="expiryColumns" [rows]="stats?.upcomingExpiries || []" [paginator]="false" [loading]="loading" noun="expiries" label="Upcoming subscription expiries"
+          emptyMessage="No upcoming subscription expiries found.">
+          <ng-template hmsCell="hospital" let-exp><span class="fw-semibold">{{ exp.hospitalName }}</span> <small class="text-muted font-monospace">{{ exp.hospitalCode }}</small></ng-template>
+          <ng-template hmsCell="plan" let-exp><span class="badge bg-light text-dark border">{{ exp.planName }}</span></ng-template>
+          <ng-template hmsCell="expiry" let-exp><span class="text-muted small">{{ formatDate(exp.expiryDateUtc) }}</span></ng-template>
+          <ng-template hmsCell="days" let-exp>
+            <span class="badge" [class.bg-danger-subtle]="exp.daysRemaining <= 7" [class.text-danger]="exp.daysRemaining <= 7"
+              [class.bg-warning-subtle]="exp.daysRemaining > 7 && exp.daysRemaining <= 30" [class.text-warning]="exp.daysRemaining > 7 && exp.daysRemaining <= 30"
+              [class.bg-success-subtle]="exp.daysRemaining > 30" [class.text-success]="exp.daysRemaining > 30">{{ exp.daysRemaining }} Days</span>
+          </ng-template>
+        </hms-data-table>
+      </div>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,5 @@
+
+.status[data-status='Booked'] { background: var(--kpi-blue-soft); color: var(--kpi-blue); border-color: var(--info-border); }
+.status[data-status='Checked in'] { background: var(--kpi-amber-soft); color: var(--kpi-amber); border-color: var(--warning-border); }
+.status[data-status='Completed'] { background: var(--success-soft, #e8f6ee); color: var(--success); border-color: var(--success-border, #b9e4c9); }
+.status[data-status='Cancelled'] { background: var(--kpi-rose-soft); color: var(--kpi-rose); border-color: var(--danger-border, #f5b5b5); }

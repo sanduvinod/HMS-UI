@@ -1,0 +1,214 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Payments</h1>
+    <p class="subtitle text-muted mb-0">Shares worked out automatically from collected bills, with settlement history.</p>
+  </div>
+</div>
+
+<div class="pay-tabs" role="tablist" aria-label="Payment type">
+  <button type="button" class="pay-tab" role="tab" [class.active]="type() === 'doctor'" [attr.aria-selected]="type() === 'doctor'" (click)="setType('doctor')">
+    <i class="pi pi-user" aria-hidden="true"></i>Doctor Payments
+  </button>
+  <button type="button" class="pay-tab" role="tab" [class.active]="type() === 'referral'" [attr.aria-selected]="type() === 'referral'" (click)="setType('referral')">
+    <i class="pi pi-share-alt" aria-hidden="true"></i>Referral Payments
+  </button>
+</div>
+
+<section class="patient-dash mb-4" [attr.aria-label]="noun() + ' payment summary'">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-chart-bar" aria-hidden="true"></i><span>{{ noun() }} Payment Summary</span></div>
+  </div>
+  <hms-kpi-grid [items]="kpis()" label="Payment figures" />
+
+  @if (summary(); as s) {
+  <div class="table-responsive mt-3">
+    <table class="cat-table" aria-label="Category-wise totals">
+      <thead><tr><th>Category</th><th class="r">Billed</th><th class="r">{{ recipientWord() }} Share</th><th class="r">%</th><th class="r">Hospital Share</th><th class="r">%</th></tr></thead>
+      <tbody>
+        @for (c of s.categories; track c.category) {
+        <tr>
+          <td>{{ c.category }}</td><td class="r amt">{{ money(c.billedAmount) }}</td>
+          <td class="r amt amt-r">{{ money(c.recipientAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.recipientPercent) : '—' }}</td>
+          <td class="r amt amt-h">{{ money(c.hospitalAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.hospitalPercent) : '—' }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-3" kind="error" [message]="error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-wallet" aria-hidden="true"></i>
+      {{ view() === 'pending' ? noun() + ' Payments' : 'Settled Payments' }}
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ (view() === 'pending' ? total() : historyTotal()) | number }}</span>
+    </span>
+    <p-selectbutton class="period-switch" [options]="[{ label: 'Payments', value: 'pending' }, { label: 'Settled Payments', value: 'history' }]"
+      [ngModel]="view()" (ngModelChange)="setView($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="View"></p-selectbutton>
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriod($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Date range"></p-selectbutton>
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="payFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustom()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="payFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="payTo" [(ngModel)]="customTo" (ngModelChange)="onCustom()" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="payTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-filter-bar [search]="filters().recipient" [placeholder]="'Search by ' + noun().toLowerCase() + ' name...'" [searchLabel]="'Search ' + noun().toLowerCase()"
+    [hasFilters]="hasFilters()" [busy]="loading()" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="onText('recipient', $event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    @if (view() === 'pending') {
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on"><input pInputText id="fPatient" class="w-100 h-44" [ngModel]="filters().patient" (ngModelChange)="onText('patient', $event)" autocomplete="off" /><label for="fPatient">Patient Name</label></p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on"><input pInputText id="fUhid" class="w-100 h-44" [ngModel]="filters().uhid" (ngModelChange)="onText('uhid', $event)" autocomplete="off" /><label for="fUhid">UHID</label></p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on"><input pInputText id="fBill" class="w-100 h-44" [ngModel]="filters().bill" (ngModelChange)="onText('bill', $event)" autocomplete="off" /><label for="fBill">Bill Number</label></p-floatlabel>
+    </div>
+    <div class="col-4 col-lg-1">
+      <p-floatlabel variant="on"><p-select inputId="fType" [options]="typeOptions" [ngModel]="filters().patientType" (ngModelChange)="onSelect('patientType', $event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select"></p-select><label for="fType">OP / IP</label></p-floatlabel>
+    </div>
+    <div class="col-4 col-lg-2">
+      <p-floatlabel variant="on"><p-select inputId="fCat" [options]="categoryOptions" [ngModel]="filters().category" (ngModelChange)="onSelect('category', $event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select"></p-select><label for="fCat">Category</label></p-floatlabel>
+    </div>
+    <div class="col-4 col-lg-2">
+      <p-floatlabel variant="on"><p-select inputId="fStatus" [options]="statusOptions" [ngModel]="filters().status" (ngModelChange)="onSelect('status', $event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select"></p-select><label for="fStatus">Status</label></p-floatlabel>
+    </div>
+    }
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    @if (view() === 'pending') {
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [total]="total()" [first]="firstRow()" [pageSize]="filters().pageSize"
+      [loading]="loading()" [noun]="noun().toLowerCase() + 's'" [label]="noun() + ' payments table'"
+      [emptyMessage]="hasFilters() ? 'No payments match these filters.' : 'No payments yet. Shares appear here as bills are paid.'" (page)="onPage($event)">
+      <ng-template hmsCell="recipientName" let-r><button type="button" class="name-link" (click)="open(r)">{{ r.recipientName }}</button></ng-template>
+      <ng-template hmsCell="billedAmount" let-r><span class="amt">{{ money(r.billedAmount) }}</span></ng-template>
+      <ng-template hmsCell="recipientAmount" let-r><span class="amt amt-r">{{ money(r.recipientAmount) }}</span></ng-template>
+      <ng-template hmsCell="hospitalAmount" let-r><span class="amt amt-h">{{ money(r.hospitalAmount) }}</span></ng-template>
+      <ng-template hmsCell="settledAmount" let-r><span class="amt">{{ money(r.settledAmount) }}</span></ng-template>
+      <ng-template hmsCell="outstandingAmount" let-r><span class="amt amt-o">{{ money(r.outstandingAmount) }}</span></ng-template>
+      <ng-template hmsCell="status" let-r><span class="pay-status" [class.pending]="r.status === 'Pending'" [class.settled]="r.status === 'Settled'"><i class="pi" [class.pi-clock]="r.status === 'Pending'" [class.pi-check-circle]="r.status === 'Settled'" aria-hidden="true"></i>{{ r.status }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn view" title="View breakdown" aria-label="View breakdown" (click)="open(r)"><i class="pi pi-eye" aria-hidden="true"></i></button>
+          @if (canSettle && r.outstandingAmount > 0) {
+          <button type="button" class="btn btn-sm btn-primary ms-1" (click)="askSettle(r)"><i class="pi pi-check me-1" aria-hidden="true"></i>Settle Payment</button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+    } @else {
+    <hms-data-table class="patient-table" [columns]="historyColumns" [rows]="history()" [lazy]="true" [total]="historyTotal()" [first]="firstRow()" [pageSize]="filters().pageSize"
+      [loading]="loading()" noun="settlements" label="Settled payments table" emptyMessage="No payments have been settled yet." (page)="onPage($event)">
+      <ng-template hmsCell="settledAtUtc" let-s>{{ when(s.settledAtUtc) }}</ng-template>
+      <ng-template hmsCell="amount" let-s><span class="amt amt-r">{{ money(s.amount) }}</span></ng-template>
+    </hms-data-table>
+    }
+  </div>
+</section>
+
+<!-- Breakdown -->
+<p-dialog [visible]="detailOpen" (visibleChange)="!$event && closeDetail()" [modal]="true" [draggable]="false" [header]="(detail()?.recipientName ?? 'Payment') + ' · Breakdown'"
+  [style]="{ width: '60rem', maxWidth: '96vw' }">
+  @if (detailError()) { <p class="text-danger">{{ detailError() }}</p> }
+  @if (detail(); as d) {
+  <div class="sum-strip">
+    <div><small>Total Bill Amount</small><strong>{{ money(d.billedAmount) }}</strong></div>
+    <div><small>Total {{ recipientWord() }} Share</small><strong class="amt-r">{{ money(d.recipientAmount) }}</strong></div>
+    <div><small>Total Hospital Share</small><strong class="amt-h">{{ money(d.hospitalAmount) }}</strong></div>
+    <div><small>Total Settled</small><strong>{{ money(d.settledAmount) }}</strong></div>
+    <div><small>Outstanding {{ recipientWord() }} Payment</small><strong class="amt-o">{{ money(d.outstandingAmount) }}</strong></div>
+  </div>
+
+  <h3 class="h6 fw-semibold">Service-wise breakdown</h3>
+  <div class="table-responsive mb-3">
+    <table class="cat-table">
+      <thead><tr><th>Category</th><th class="r">Total Billed</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
+      <tbody>
+        @for (c of d.categories; track c.category) {
+        <tr><td>{{ c.category }}</td><td class="r amt">{{ money(c.billedAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.recipientPercent) : '—' }}</td><td class="r amt amt-r">{{ money(c.recipientAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.hospitalPercent) : '—' }}</td><td class="r amt amt-h">{{ money(c.hospitalAmount) }}</td></tr>
+        }
+      </tbody>
+      <tfoot><tr><td>Total</td><td class="r amt">{{ money(d.billedAmount) }}</td><td></td><td class="r amt amt-r">{{ money(d.recipientAmount) }}</td><td></td><td class="r amt amt-h">{{ money(d.hospitalAmount) }}</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h3 class="h6 fw-semibold">Bills ({{ d.totalBills }})</h3>
+  @for (b of d.bills; track trackBill($index, b)) {
+  <div class="bill-card">
+    <div class="bill-head">
+      <div>
+        <strong>{{ b.billNumber }}</strong>
+        <span class="pt-chip ms-2" [class.op]="b.patientType === 'OP'" [class.ip]="b.patientType === 'IP'">{{ b.patientType }}</span>
+        <span class="text-muted small ms-2">{{ day(b.billDateUtc) }}</span>
+      </div>
+      <div class="small">{{ b.patientName }} · <span class="record-id">{{ b.patientUhid }}</span></div>
+      <span class="pay-status" [class.pending]="b.status === 'Pending'" [class.settled]="b.status === 'Settled'">
+        {{ b.status }}@if (b.settledAtUtc) { · {{ when(b.settledAtUtc) }} }
+      </span>
+    </div>
+    <table class="cat-table">
+      <thead><tr><th>Category</th><th class="r">Billed</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
+      <tbody>
+        @for (c of b.categories; track c.category) {
+        <tr><td>{{ c.category }}</td><td class="r amt">{{ money(c.billedAmount) }}</td><td class="r">{{ pct(c.recipientPercent) }}</td><td class="r amt amt-r">{{ money(c.recipientAmount) }}</td><td class="r">{{ pct(c.hospitalPercent) }}</td><td class="r amt amt-h">{{ money(c.hospitalAmount) }}</td></tr>
+        }
+      </tbody>
+      <tfoot><tr><td>Bill total</td><td class="r amt">{{ money(b.billedAmount) }}</td><td></td><td class="r amt amt-r">{{ money(b.recipientAmount) }}</td><td></td><td class="r amt amt-h">{{ money(b.hospitalAmount) }}</td></tr></tfoot>
+    </table>
+  </div>
+  }
+  @if (detailMore) { <button type="button" class="btn btn-outline-primary btn-sm" (click)="moreBills()" [disabled]="detailLoading()">Load more bills</button> }
+  } @else if (detailLoading()) {
+  <p class="text-muted"><i class="pi pi-spin pi-spinner me-1"></i>Loading breakdown…</p>
+  }
+</p-dialog>
+
+<!-- Settlement -->
+<p-dialog [visible]="!!settleTarget()" (visibleChange)="!$event && closeSettle()" [modal]="true" [draggable]="false" header="Settle Payment" [style]="{ width: '30rem', maxWidth: '94vw' }">
+  @if (settleTarget(); as t) {
+  <p class="mb-3">Settle <strong>{{ money(t.outstandingAmount) }}</strong> outstanding to <strong>{{ t.recipientName }}</strong>
+    ({{ t.billCount }} bill{{ t.billCount === 1 ? '' : 's' }}). The settlement date and time are recorded automatically.</p>
+  <p-floatlabel variant="on" class="d-block mb-3">
+    <p-select inputId="settleMode" [options]="modeOptions" [(ngModel)]="settleMode" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"
+      [class.ng-invalid]="settleSubmitted() && !settleMode"></p-select>
+    <label for="settleMode">Payment Mode <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  @if (settleSubmitted() && !settleMode) { <small class="field-error text-danger d-block mb-2">Choose a payment mode.</small> }
+  <p-floatlabel variant="on" class="d-block mb-1">
+    <input pInputText id="settleRemarks" class="w-100 h-44" maxlength="500" autocomplete="off" [(ngModel)]="settleRemarks" [class.ng-invalid]="settleSubmitted() && !settleRemarks.trim()" />
+    <label for="settleRemarks">Remarks <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  @if (settleSubmitted() && !settleRemarks.trim()) { <small class="field-error text-danger d-block">Enter the settlement remarks.</small> }
+  @if (settleError()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ settleError() }}</p> }
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeSettle()" [disabled]="settling()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="submitSettle()" [disabled]="settling()">
+      <i class="pi" [class.pi-check]="!settling()" [class.pi-spin]="settling()" [class.pi-spinner]="settling()" aria-hidden="true"></i><span>{{ settling() ? 'Submitting...' : 'Submit' }}</span>
+    </button>
+  </ng-template>
+</p-dialog>
+
+@if (toast()) { <div class="pay-toast" role="status">{{ toast() }}</div> }

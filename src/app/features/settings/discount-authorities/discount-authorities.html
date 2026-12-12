@@ -1,0 +1,110 @@
+<section class="patient-dash mb-4" aria-label="Discount authorities dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title"><i class="pi pi-chart-bar" aria-hidden="true"></i><span>Discount Authorities Dashboard</span></div>
+  </div>
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load authorities: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-verified" aria-hidden="true"></i>
+      Discount Authorities
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ total() | number }}</span>
+    </span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      @if (canManage) {
+      <button type="button" class="btn btn-primary btn-action" (click)="open()"><i class="pi pi-plus" aria-hidden="true"></i><span>Add Authority</span></button>
+      }
+    </span>
+  </div>
+  <p class="text-muted small mb-3">People who may authorise an OP discount. Billing offers them in the Authority list and emails them when a bill uses their name.</p>
+
+  <hms-filter-bar [search]="search" placeholder="Search by name, email or description..." searchLabel="Search discount authorities" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterAuthStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterAuthStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="authorities" label="Discount authorities table"
+      [emptyMessage]="hasFilters ? 'No authorities match these filters. Change or reset the search.' : 'No discount authorities yet. Add the doctors or managers who may approve a discount.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="name" let-r let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-verified" aria-hidden="true"></i></span>
+          <b>{{ r.name }}</b>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="email" let-r><span class="text-muted">{{ r.email || '—' }}</span></ng-template>
+      <ng-template hmsCell="percentage" let-r><span class="fees">{{ r.percentage }}%</span></ng-template>
+      <ng-template hmsCell="description" let-r><span class="text-muted small">{{ r.description || '—' }}</span></ng-template>
+      <ng-template hmsCell="status" let-r><span class="status status-pill" [attr.data-status]="r.isActive ? 'Active' : 'Inactive'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          @if (canManage) {
+          <button type="button" class="pt-btn edit" title="Edit authority" [attr.aria-label]="'Edit ' + r.name" (click)="open(r)">
+            <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="History" [attr.aria-label]="'History of ' + r.name" (click)="openHistory(r)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="showForm()" (visibleChange)="!$event && close()" [modal]="true" [draggable]="false"
+  [header]="editing() ? 'Edit Authority' : 'Add Authority'" [style]="{ width: '40rem', maxWidth: '94vw' }">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate id="authorityForm">
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input pInputText id="da-name" formControlName="name" class="w-100 h-44" maxlength="120" autocomplete="off" [class.ng-invalid]="!!err('name')" [class.ng-dirty]="submitted()" />
+          <label for="da-name">Authority Name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (err('name')) { <small class="field-error text-danger d-block mt-1">{{ err('name') }}</small> }
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input pInputText id="da-email" type="email" formControlName="email" class="w-100 h-44" maxlength="200" autocomplete="off" [class.ng-invalid]="!!err('email')" [class.ng-dirty]="submitted()" />
+          <label for="da-email">Email</label>
+        </p-floatlabel>
+        @if (err('email')) { <small class="field-error text-danger d-block mt-1">{{ err('email') }}</small> }
+      </div>
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input pInputText id="da-percentage" type="number" min="0" max="100" step="0.01" formControlName="percentage" class="w-100 h-44" (focus)="$any($event.target).select()" [class.ng-invalid]="!!err('percentage')" [class.ng-dirty]="submitted()" />
+          <label for="da-percentage">Percentage (%) <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (err('percentage')) { <small class="field-error text-danger d-block mt-1">{{ err('percentage') }}</small> }
+      </div>
+      <div class="col-12 col-md-8">
+        <p-floatlabel variant="on">
+          <input pInputText id="da-description" formControlName="description" class="w-100 h-44" maxlength="500" autocomplete="off" />
+          <label for="da-description">Description</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 d-flex align-items-center gap-2">
+        <p-toggleswitch inputId="da-active" formControlName="isActive" />
+        <label for="da-active" class="mb-0" style="cursor:pointer;">Active (available in OP billing)</label>
+      </div>
+    </div>
+  </form>
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="close()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="submit" form="authorityForm" class="btn btn-action btn-save" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ editing() ? 'Save Changes' : 'Add Authority' }}</span></button>
+  </ng-template>
+</p-dialog>

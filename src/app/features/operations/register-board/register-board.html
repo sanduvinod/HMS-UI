@@ -1,0 +1,122 @@
+
+<section class="patient-dash mb-4" [attr.aria-label]="titles.dash">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>{{ titles.dash }}</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Created period"></p-selectbutton>
+
+    @if (period === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="regFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="regFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="regTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="regTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <div class="summary-grid dash-cards dash-cards--3-2">
+    @for (c of cards; track c.label) {
+    <div class="summary-card">
+      <div class="summary-icon" [class]="'summary-icon ' + c.tone"><i class="pi" [class]="'pi ' + c.icon" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">{{ c.label }}</span>
+        <strong>{{ c.value | number }}<small>{{ c.note }}</small></strong>
+      </div>
+    </div>
+    }
+  </div>
+</section>
+
+@if (state().error) {
+  <div class="alert alert-danger d-flex align-items-center justify-content-between mb-4" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+      <div><strong>Failed to load the register:</strong> {{ state().error }}</div>
+    </div>
+    <button type="button" class="btn btn-outline-danger btn-sm" (click)="refresh()">
+      <i class="pi pi-refresh me-1" aria-hidden="true"></i> Retry
+    </button>
+  </div>
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi" [class]="'pi ' + titles.icon" aria-hidden="true"></i> {{ titles.list }}</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+      @if (canManage) {
+      <button type="button" class="btn btn-primary h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="addRecord.emit()">
+        <i class="pi pi-plus" aria-hidden="true"></i><span>{{ titles.add }}</span>
+      </button>
+      }
+    </div>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search record, patient, procedure, asset or reference..." searchLabel="Search the register" [hasFilters]="!(!hasFilters)" [busy]="state().loading" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-12 col-sm-5 col-xl-3">
+      <p-floatlabel variant="on">
+        <p-select inputId="regStatus" [options]="statusOptions" [ngModel]="filters.status" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="regStatus">Status</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="state().loading">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="state().items" [lazy]="true" [numbered]="true" [total]="state().total" [first]="firstRow"
+      [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions" [loading]="state().loading" [noun]="titles.noun" label="Register table"
+      [emptyMessage]="hasFilters ? 'No records found. Try a different search, status or period.' : 'No records found. Add a record to start this register.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="number" let-r let-n="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="n % 3 === 1" [class.peach]="n % 3 === 2"><i class="pi" [class]="'pi ' + titles.icon" aria-hidden="true"></i></span>
+          <span><button type="button" class="name-link text-nowrap" (click)="openRecord.emit(r)">{{ r.recordNumber }}</button> <small class="text-muted">{{ r.title || '—' }}</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="details" let-r>{{ r.subtitle || '—' }}
+        <small class="text-muted">{{ r.info }}@if (r.dueDate) { · <span [class.overdue]="overdue(r)">{{ mod === 'Equipment' ? 'Service' : 'Follow-up' }} {{ dateText(r.dueDate) }}@if (overdue(r)) { (passed) }</span> }</small>
+      </ng-template>
+      <ng-template hmsCell="status" let-r><span class="status" [attr.data-status]="r.status">{{ r.status }}</span></ng-template>
+      <ng-template hmsCell="actions" let-r>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn view" title="Open record" aria-label="Open record" (click)="openRecord.emit(r)">
+            <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">Open</span>
+          </button>
+          <button type="button" class="pt-btn view" title="Record history" aria-label="Record history" (click)="historyOf.set(r)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!historyOf()" (visibleChange)="!$event && historyOf.set(null)" [modal]="true" [draggable]="false"
+  [header]="'History · ' + (historyOf()?.recordNumber ?? '')" [style]="{ width: '30rem', maxWidth: '96vw' }">
+  @if (historyOf(); as h) {
+  <p class="text-muted small mb-3">{{ h.title }}</p>
+  <ol class="timeline">
+    @for (e of timeline(h); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    } @empty {
+    <li class="timeline-empty">Nothing has happened to this record yet.</li>
+    }
+  </ol>
+  }
+</p-dialog>

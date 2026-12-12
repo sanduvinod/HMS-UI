@@ -1,0 +1,362 @@
+<div class="page-heading no-print mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 w-100">
+    <div>
+      <p class="text-uppercase text-muted fw-semibold small mb-1">Doctor Workspace</p>
+      <h1 class="h2 mb-1">Consultations &amp; Summaries</h1>
+      <p class="subtitle text-muted mb-0">Document visits, prescriptions and discharge instructions.</p>
+    </div>
+    @if (canWrite) {
+    <button type="button" class="btn btn-primary h-44-btn d-inline-flex align-items-center gap-1" (click)="newRecord()">
+      <i class="pi pi-plus"></i>
+      <span>New Record</span>
+    </button>
+    }
+  </div>
+</div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+    <i class="pi pi-exclamation-circle fs-5 me-2"></i>
+    <div>{{error}}</div>
+  </div>
+}
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+<!-- Create New Record Reactive Form -->
+@if (showCreate) {
+<p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [closable]="true" [closeOnEscape]="true" [blockScroll]="true" [style]="{ width: '56rem', maxWidth: '96vw' }" styleClass="create-dialog" (onHide)="showCreate = false">
+<ng-template #header>
+<div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="section-icon blue"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">New Clinical Record</h2>
+          <p class="text-muted small mb-0">Configure record type, patient/admission and attending physician.</p>
+        </div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+</ng-template>
+<form [formGroup]="createForm" (ngSubmit)="create()" novalidate>
+      <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="clinRecordKind"
+              [options]="['Consultation', 'Discharge summary']"
+              formControlName="kind"
+              appendTo="body"
+              styleClass="w-100 h-44-select"
+            ></p-select>
+            <label for="clinRecordKind">Record type <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+
+        @if (draft.kind === 'Consultation') {
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="clinPatient"
+                [options]="patients"
+                formControlName="patientId"
+                optionLabel="name"
+                optionValue="id"
+                [filter]="true"
+                filterBy="name,phone,id"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="createSubmitted && !draft.patientId"
+                [class.ng-dirty]="createSubmitted"
+              >
+                <ng-template #item let-p>{{ p.name }} · {{ p.phone }}</ng-template>
+              </p-select>
+              <label for="clinPatient">Patient <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (createSubmitted && !draft.patientId) {
+              <small class="field-error text-danger d-block mt-1">Select a patient.</small>
+            }
+          </div>
+        } @else {
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-select
+                inputId="clinDischargedAdm"
+                [options]="discharged"
+                formControlName="admissionId"
+                optionLabel="id"
+                optionValue="id"
+                [filter]="true"
+                filterBy="id,patient.name"
+                [showClear]="true"
+                appendTo="body"
+                styleClass="w-100 h-44-select"
+                [class.ng-invalid]="createSubmitted && !draft.admissionId"
+                [class.ng-dirty]="createSubmitted"
+              >
+                <ng-template #item let-a>{{ a.patient.name }} · {{ a.id }}</ng-template>
+              </p-select>
+              <label for="clinDischargedAdm">Discharged admission <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (createSubmitted && !draft.admissionId) {
+              <small class="field-error text-danger d-block mt-1">Select a discharged admission.</small>
+            }
+          </div>
+        }
+
+        <div class="col-12 col-md-4">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="clinDoctor"
+              [options]="activeDoctors"
+              formControlName="doctorId"
+              optionLabel="name"
+              optionValue="id"
+              [filter]="activeDoctors.length > 5"
+              filterBy="name"
+              [showClear]="true"
+              appendTo="body"
+              styleClass="w-100 h-44-select"
+              [class.ng-invalid]="createSubmitted && createForm.controls.doctorId.invalid"
+              [class.ng-dirty]="createSubmitted"
+            ></p-select>
+            <label for="clinDoctor">Doctor <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (createSubmitted && createForm.controls.doctorId.invalid) {
+            <small class="field-error text-danger d-block mt-1">Select an attending doctor.</small>
+          }
+        </div>
+      </div>
+
+      @if (draft.kind === 'Discharge summary' && !discharged.length) {
+        <div class="alert alert-warning mt-3 mb-0">Discharge the admission in Admissions &amp; beds first.</div>
+      }
+
+      <div class="d-flex justify-content-end align-items-center gap-2 mt-4 pt-3 border-top">
+        <button type="button" class="btn btn-secondary px-4 h-44-btn" [disabled]="saving" (click)="showCreate=false">Cancel</button>
+        <button type="submit" class="btn btn-primary px-4 h-44-btn d-inline-flex align-items-center gap-2" [disabled]="saving">
+          @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+          <span>Create Draft</span>
+        </button>
+      </div>
+    </form>
+</p-dialog>
+}
+
+@if (selected; as r) {
+  @if (printView) {
+    <div class="d-flex gap-2 mb-3 no-print">
+      <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="printView=false">Back to record</button>
+      <button type="button" class="btn btn-primary h-44-btn px-4" (click)="print()">Print / Save PDF</button>
+    </div>
+    <article class="card invoice-sheet clinical-document">
+      <div class="invoice-brand">
+        <div>
+          <h2>{{config.hospital.name}}</h2>
+          <p>{{printType==='prescription' ? 'Prescription' : r.kind}}</p>
+        </div>
+        <div class="invoice-type">{{r.id}}<small>SIGN BEFORE ISSUE</small></div>
+      </div>
+      <div class="invoice-meta">
+        <div>
+          <h3>{{r.patient.name}}</h3>
+          <p>{{r.patient.id}} · DOB {{r.patient.dob}}</p>
+          <p>{{r.patient.phone}}</p>
+        </div>
+        <div><b>{{r.id}}</b>
+          <p>{{r.date}} · {{r.doctor}}</p>@if (r.admissionId) { <p>Admission: {{r.admissionId}}</p> }
+        </div>
+      </div>
+      @if (printType === 'full') {
+        <h3>{{r.kind==='Consultation' ? 'Presenting complaint' : 'Reason for admission'}}</h3>
+        <p class="clinical-prose">{{r.complaint}}</p>
+        @if (r.history) { <h3>History</h3><p class="clinical-prose">{{r.history}}</p> }
+        @if (r.examination) { <h3>Examination</h3><p class="clinical-prose">{{r.examination}}</p> }
+      }
+      <h3>Diagnosis / assessment</h3>
+      <p class="clinical-prose">{{r.diagnosis}}</p>
+      <h3>Allergy review</h3>
+      <p class="clinical-prose">{{r.allergies}}</p>
+      @if (printType === 'full' && r.kind === 'Discharge summary') {
+        <h3>Hospital course</h3><p class="clinical-prose">{{r.course}}</p>
+        <h3>Condition at discharge</h3><p class="clinical-prose">{{r.condition}}</p>
+      }
+      <h3>Medicines</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Medicine</th><th>Dose / route</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
+          <tbody>
+            @for (m of r.medicines; track $index) {
+              <tr><td>{{m.name}}</td><td>{{m.dose}} · {{m.route}}</td><td>{{m.frequency}}</td><td>{{m.duration}}</td><td>{{m.instructions||'—'}}</td></tr>
+            } @empty {
+              <tr><td colspan="5">No medicines recorded.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <h3>Advice / instructions</h3>
+      <p class="clinical-prose">{{r.advice}}</p>
+      @if (r.followUp) { <h3>Follow-up</h3><p>{{r.followUp}}</p> }
+      <p class="report-disclaimer">Finalized electronically{{r.finalizedBy ? ' by ' + r.finalizedBy : ''}}{{r.finalizedAt ? ' on ' + r.finalizedAt : ''}}. The treating doctor must sign this copy before it is issued as a prescription or discharge document.</p>
+    </article>
+  } @else {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-user" aria-hidden="true"></i></span>
+          <div>
+            <h2 class="h5 mb-0">{{r.patient.name}}</h2>
+            <p class="text-muted small mb-0">{{r.patient.id}} · {{r.id}} · {{r.kind}} · {{r.doctor}}</p>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="status" [attr.data-status]="r.status">{{r.status}}</span>
+          <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+        </div>
+      </div>
+
+      <form [formGroup]="recordForm" (ngSubmit)="finalize()" novalidate>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <textarea id="clinComplaint" pTextarea class="w-100" formControlName="complaint" rows="3" maxlength="3000"
+                [class.ng-invalid]="finalizeSubmitted && !r.complaint.trim()" [class.ng-dirty]="finalizeSubmitted"></textarea>
+              <label for="clinComplaint">{{r.kind==='Consultation' ? 'Presenting complaint' : 'Reason for admission'}} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (finalizeSubmitted && !r.complaint.trim()) {
+              <small class="field-error text-danger d-block mt-1">Required before finalizing.</small>
+            }
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <textarea id="clinHistory" pTextarea class="w-100" formControlName="history" rows="3" maxlength="4000"></textarea>
+              <label for="clinHistory">Relevant history</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <textarea id="clinAllergies" pTextarea class="w-100" formControlName="allergies" rows="2" maxlength="1000"
+                [class.ng-invalid]="finalizeSubmitted && !r.allergies.trim()" [class.ng-dirty]="finalizeSubmitted"></textarea>
+              <label for="clinAllergies">Allergies / review status <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <textarea id="clinExam" pTextarea class="w-100" formControlName="examination" rows="3" maxlength="4000"></textarea>
+              <label for="clinExam">Examination notes</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12">
+            <p-floatlabel variant="on">
+              <textarea id="clinDiag" pTextarea class="w-100" formControlName="diagnosis" rows="3" maxlength="3000"
+                [class.ng-invalid]="finalizeSubmitted && !r.diagnosis.trim()" [class.ng-dirty]="finalizeSubmitted"></textarea>
+              <label for="clinDiag">Diagnosis / assessment <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          @if (r.kind === 'Discharge summary') {
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <textarea id="clinCourse" pTextarea class="w-100" formControlName="course" rows="4" maxlength="5000"></textarea>
+                <label for="clinCourse">Hospital course / treatment <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <textarea id="clinCondition" pTextarea class="w-100" formControlName="condition" rows="4" maxlength="2000"></textarea>
+                <label for="clinCondition">Condition at discharge <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          }
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2 pt-2 border-top">
+          <div>
+            <h3 class="h6 mb-0 fw-semibold">Medicines</h3>
+            <p class="small text-muted mb-0">Manual entry only. No dose recommendations or interaction checks.</p>
+          </div>
+          @if (editable) {
+            <button type="button" class="btn btn-secondary h-44-btn px-3 d-inline-flex align-items-center gap-1" (click)="addMedicine()">
+              <i class="pi pi-plus"></i>
+              <span>Add medicine</span>
+            </button>
+          }
+        </div>
+
+        @for (m of r.medicines; track $index; let i = $index) {
+          <div class="clinical-medicine p-3 bg-light rounded border mb-3">
+            <div class="row g-3">
+              <div class="col-12 col-md-3"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.name" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="160"><label>Medicine <span class="text-danger">*</span></label></p-floatlabel></div>
+              <div class="col-12 col-md-2"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.dose" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="100"><label>Dose <span class="text-danger">*</span></label></p-floatlabel></div>
+              <div class="col-12 col-md-2"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.route" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="80"><label>Route <span class="text-danger">*</span></label></p-floatlabel></div>
+              <div class="col-12 col-md-2"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.frequency" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="120"><label>Frequency <span class="text-danger">*</span></label></p-floatlabel></div>
+              <div class="col-12 col-md-3"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.duration" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="100"><label>Duration <span class="text-danger">*</span></label></p-floatlabel></div>
+              <div class="col-12"><p-floatlabel variant="on"><input pInputText class="w-100" [(ngModel)]="m.instructions" [ngModelOptions]="{standalone: true}" [disabled]="!editable" maxlength="300"><label>Instructions</label></p-floatlabel></div>
+            </div>
+            @if (editable) {
+              <button type="button" class="btn btn-link btn-sm text-danger p-0 mt-2 text-decoration-none" (click)="removeMedicine(i)">Remove medicine</button>
+            }
+          </div>
+        }
+
+        <div class="row g-3 mt-1 mb-3">
+          <div class="col-12 col-md-8">
+            <p-floatlabel variant="on">
+              <textarea id="clinAdvice" pTextarea class="w-100" formControlName="advice" rows="3" maxlength="4000"
+                [class.ng-invalid]="finalizeSubmitted && !r.advice.trim()" [class.ng-dirty]="finalizeSubmitted"></textarea>
+              <label for="clinAdvice">Advice / instructions <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-datepicker
+                inputId="clinFollowUp"
+                formControlName="followUp"
+                dateFormat="yy-mm-dd"
+                dataType="string"
+               
+                [showIcon]="true"
+                iconDisplay="input"
+                [fluid]="true"
+                appendTo="body"
+                styleClass="w-100"
+                inputStyleClass="w-100"
+              />
+              <label for="clinFollowUp">Follow-up date</label>
+            </p-floatlabel>
+          </div>
+        </div>
+
+        @if (editable) {
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <p-checkbox inputId="clinReviewed" [binary]="true" formControlName="reviewed" />
+            <label for="clinReviewed" class="mb-0 small" style="cursor:pointer;">I have reviewed this record.</label>
+          </div>
+        }
+
+        <div class="save-bar shadow-sm">
+          <span class="text-muted small d-none d-md-inline">Draft edits are saved to the server. Finalized records are locked.</span>
+          <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+            <button type="button" class="btn btn-secondary h-44-btn px-4" [disabled]="saving" (click)="selected=null">Back to records</button>
+            @if (editable) {
+              <button type="button" class="btn btn-secondary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving" (click)="saveDraft()">
+                @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+                <span>Save draft</span>
+              </button>
+              <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving || !r.reviewed">
+                @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+                <span>Finalize record</span>
+              </button>
+            } @else {
+              <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="preview('prescription')">Prescription preview</button>
+              <button type="button" class="btn btn-primary h-44-btn px-4" (click)="preview('full')">{{r.kind}} preview</button>
+            }
+          </div>
+        </div>
+      </form>
+    </section>
+  }
+} @else {
+  <!-- Dashboard, filters and the server-paged list: NgRx + OnPush board -->
+  <app-clinical-board (openRecord)="openFromBoard($event)" />
+}

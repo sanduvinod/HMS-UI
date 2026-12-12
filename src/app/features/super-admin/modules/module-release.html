@@ -1,0 +1,76 @@
+<hms-page-header title="Module release" icon="pi-sliders-h"
+  subtitle="Pick a hospital to see which modules are active for it. Flip a switch and it is saved at once. New hospitals start with only the dashboard and settings."
+  [crumbs]="[{ label: 'Platform' }, { label: 'Module release' }]" />
+
+@if (error()) {
+  <hms-state-block kind="error" [message]="error()" (retry)="load()" />
+} @else if (loading()) {
+  <p class="mr-empty" role="status" aria-busy="true">Loading hospitals and modules…</p>
+} @else if (overview(); as o) {
+  <hms-kpi-grid class="d-block mb-4" label="Module release figures" [items]="kpis()" />
+  <div class="mr-grid">
+    <section class="mr-card" aria-labelledby="mr-h">
+      <header><h2 id="mr-h"><span class="mr-step">1</span> Hospital</h2></header>
+      <input class="mr-search" type="search" placeholder="Search hospital or code" aria-label="Search hospitals" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      <ul class="mr-list" role="listbox" aria-label="Hospitals">
+        @for (h of hospitals(); track h.id) {
+          <li>
+            <button type="button" class="mr-row" role="option" [class.on]="h.id === selectedId()" [attr.aria-selected]="h.id === selectedId()" (click)="choose(h.id)">
+              <span class="mr-main"><b>{{ h.name }}</b><small>{{ h.code }}{{ h.isActive ? '' : ' · inactive' }}</small></span>
+              <span class="mr-count" [class.none]="!h.released.length">{{ h.released.length }}/{{ moduleCount() }}</span>
+            </button>
+          </li>
+        } @empty {<li class="mr-empty">No hospital matches.</li>}
+      </ul>
+    </section>
+
+    <section class="mr-card" aria-labelledby="mr-m">
+      @if (selected(); as h) {
+        <header>
+          <h2 id="mr-m"><span class="mr-step">2</span> Modules for {{ h.name }}</h2>
+          <span class="mr-summary" aria-live="polite"><strong>{{ activeCount() }}</strong> of {{ moduleCount() }} active</span>
+        </header>
+        <div class="mr-bulk" role="group" aria-label="All modules">
+          <button type="button" class="mr-btn" [disabled]="bulkBusy() || activeCount() === moduleCount()" (click)="setAll(true)">Activate all</button>
+          <button type="button" class="mr-btn danger" [disabled]="bulkBusy() || activeCount() === 0" (click)="setAll(false)">Deactivate all</button>
+          <span class="mr-hint">Dashboard and Settings are always on.</span>
+        </div>
+        @for (g of sections(); track g.name) {
+          <h3>{{ g.name }}</h3>
+          <ul class="mr-list">
+            @for (m of g.modules; track m.key) {
+              <li class="mr-mod" [class.on]="isActive(m.key)">
+                <span class="mr-main"><b>{{ m.name }}</b><small>{{ m.description }}</small></span>
+                <span class="mr-state" [class.on]="isActive(m.key)">{{ isActive(m.key) ? 'Active' : 'Inactive' }}</span>
+                <button type="button" class="mr-switch" role="switch" [attr.aria-checked]="isActive(m.key)" [attr.aria-label]="m.name + ' for ' + h.name"
+                  [class.on]="isActive(m.key)" [disabled]="isSaving(m.key) || bulkBusy()" (click)="toggle(m)"><i></i></button>
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="mr-empty">Select a hospital to see its modules.</p>
+      }
+    </section>
+  </div>
+
+  <section class="mr-card mr-matrix" aria-labelledby="mr-s">
+    <header><h2 id="mr-s">All hospitals</h2><small>✓ active · blank = inactive</small></header>
+    <div class="mr-scroll">
+      <table>
+        <caption class="sr-only">Modules active for each hospital</caption>
+        <thead>
+          <tr><th scope="col">Hospital</th>@for (m of o.modules; track m.key) {<th scope="col" class="mr-v"><span>{{ m.name }}</span></th>}</tr>
+        </thead>
+        <tbody>
+          @for (h of o.hospitals; track h.id) {
+            <tr [class.sel]="h.id === selectedId()">
+              <th scope="row"><button type="button" class="mr-link" (click)="choose(h.id)">{{ h.name }}</button><small>{{ h.code }}</small></th>
+              @for (m of o.modules; track m.key) {<td [class.on]="has(h, m.key)">@if (has(h, m.key)) {<i class="pi pi-check" aria-label="Active"></i>}</td>}
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

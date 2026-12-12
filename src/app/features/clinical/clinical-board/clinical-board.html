@@ -1,0 +1,227 @@
+<!-- Dashboard: the period filter drives the cards -->
+<section class="patient-dash mb-4" aria-label="Doctor workspace dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>Doctor Workspace Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Record period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="clnFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="clnFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="clnTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="clnTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <div class="summary-grid dash-cards dash-cards--3-2">
+    <div class="summary-card">
+      <div class="summary-icon blue"><i class="pi pi-folder" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Total Records</span>
+        <strong>{{ state().totalAll | number }}<small>Consultations &amp; summaries</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon sand"><i class="pi pi-file-edit" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Open Drafts</span>
+        <strong>{{ drafts() | number }}<small>{{ periodText() }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card tip">
+      <div class="summary-icon teal"><i class="pi pi-lock" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Finalized Records</span>
+        <strong>{{ finalized() | number }}<small>Signed &amp; locked · {{ periodText() }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon purple"><i class="pi pi-user" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Consultations</span>
+        <strong>{{ consultations() | number }}<small>{{ periodText() }}</small></strong>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon coral"><i class="pi pi-file-export" aria-hidden="true"></i></div>
+      <div>
+        <span class="stat-label">Discharge Summaries</span>
+        <strong>{{ summaries() | number }}<small>{{ periodText() }}</small></strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="alert alert-danger d-flex align-items-center justify-content-between mb-4" role="alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+      <div><strong>Failed to load the clinical records:</strong> {{ error() }}</div>
+    </div>
+    <button type="button" class="btn btn-outline-danger btn-sm" (click)="refresh()">
+      <i class="pi pi-refresh me-1" aria-hidden="true"></i> Retry
+    </button>
+  </div>
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi pi-folder-open" aria-hidden="true"></i> Clinical Records</span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <div class="row g-2 align-items-center mb-3 filter-toolbar filter-toolbar--flat">
+    <div class="col-12 col-xl-3">
+      <div class="search-input-box position-relative">
+        <p-iconfield class="w-100">
+          <p-inputicon class="pi pi-search" aria-hidden="true"></p-inputicon>
+          <input pInputText type="text" class="w-100 h-44 pe-5" placeholder="Search patient, doctor, diagnosis or record ID..."
+            [ngModel]="search" (ngModelChange)="onSearchInput($event)" aria-label="Search clinical records" />
+        </p-iconfield>
+        @if (search) {
+          <button type="button" class="clear-search-btn position-absolute border-0 bg-transparent text-muted" aria-label="Clear search" (click)="onSearchInput('')">
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="clnKind" [options]="kindOptions" [ngModel]="filters().kind" (ngModelChange)="onKindChange($event)"
+          optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by record type"></p-select>
+        <label for="clnKind">Record type</label>
+      </p-floatlabel>
+    </div>
+
+    <div class="col-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="clnStatus" [options]="statusOptions" [ngModel]="filters().status" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="clnStatus">Status</label>
+      </p-floatlabel>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="clnDoctor" [options]="doctorOptions" [ngModel]="filters().doctorId" (ngModelChange)="onDoctorChange($event)"
+          optionLabel="label" optionValue="value" [filter]="doctorOptions.length > 6" filterBy="label" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by doctor"></p-select>
+        <label for="clnDoctor">Doctor</label>
+      </p-floatlabel>
+    </div>
+
+    <div class="col-12 col-md-6 col-xl-3 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+      <button type="button" class="btn btn-reset h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="resetFilters()" [disabled]="!hasFilters" title="Reset search and filters">
+        <i class="pi pi-filter-slash" aria-hidden="true"></i><span>Reset</span>
+      </button>
+      <button type="button" class="btn btn-refresh h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="refresh()" [disabled]="loading()" title="Refresh the list">
+        <i class="pi pi-refresh" [class.pi-spin]="loading()" aria-hidden="true"></i><span>Refresh</span>
+      </button>
+      <button type="button" class="btn btn-outline-primary h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="exportCsv()" title="Export the rows on screen as CSV">
+        <i class="pi pi-download" aria-hidden="true"></i><span>Export CSV</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card p-0 overflow-hidden border patient-table-card">
+    <p-table [value]="state().items" [lazy]="true" [lazyLoadOnInit]="false" (onLazyLoad)="onLazyLoad($event)"
+      [paginator]="true" [rows]="pageSize()" [totalRecords]="state().total" [first]="firstRow()" [loading]="false"
+      [rowsPerPageOptions]="pageSizeOptions" [rowTrackBy]="trackRow" class="patient-table"
+      currentPageReportTemplate="Showing {first} to {last} of {totalRecords} records" [showCurrentPageReport]="true">
+      <ng-template #header>
+        <tr>
+          <th class="col-index">#</th>
+          <th pSortableColumn="patient">Patient <p-sort-icon field="patient"></p-sort-icon></th>
+          <th pSortableColumn="kind">Record <p-sort-icon field="kind"></p-sort-icon></th>
+          <th pSortableColumn="status">Status <p-sort-icon field="status"></p-sort-icon></th>
+          <th class="col-actions">Actions</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-r let-n="rowIndex">
+        @if (state().loading) {
+        <tr class="skeleton-row"><td colspan="5"><p-skeleton width="100%" height="2.4rem"></p-skeleton></td></tr>
+        } @else {
+        <tr>
+          <td class="col-index">{{ firstRow() + n + 1 }}</td>
+          <td class="cell-name">
+            <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="n % 3 === 1" [class.peach]="n % 3 === 2"><i class="pi" [class.pi-user]="r.kind === 'Consultation'" [class.pi-file-export]="r.kind !== 'Consultation'" aria-hidden="true"></i></span>
+              <span><button type="button" class="name-link text-nowrap" (click)="openRecord.emit({ row: r, print: false })">{{ r.patientName }}</button>
+                <small class="text-muted d-block">{{ label(r) }}</small></span>
+            </div>
+          </td>
+          <td>{{ r.kind }}<small class="text-muted d-block">{{ dateText(r.consultationDate) }} · {{ r.doctorName }}</small></td>
+          <td class="cell-status"><span class="status" [attr.data-status]="r.status">{{ r.status }}</span></td>
+          <td class="col-actions cell-actions">
+            <div class="pt-btn-group">
+              @if (r.status === 'Draft' && canWrite) {
+              <button type="button" class="pt-btn edit" title="Continue this draft" aria-label="Continue draft" (click)="openRecord.emit({ row: r, print: false })">
+                <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Continue</span>
+              </button>
+              } @else {
+              <button type="button" class="pt-btn view" title="Open record" aria-label="Open record" (click)="openRecord.emit({ row: r, print: false })">
+                <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+              </button>
+              }
+              @if (r.status === 'Finalized') {
+              <button type="button" class="pt-btn invoice" title="Print record" aria-label="Print record" (click)="openRecord.emit({ row: r, print: true })">
+                <i class="pi pi-print" aria-hidden="true"></i><span class="pt-btn-text">Print</span>
+              </button>
+              }
+              <button type="button" class="pt-btn view" title="Record history" aria-label="Record history" (click)="historyOf.set(r)">
+                <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+        }
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="5">
+            @if (state().loading) {
+            @for (row of skeletonRows(); track row) { <p-skeleton width="100%" height="2.4rem" styleClass="mb-2"></p-skeleton> }
+            } @else {
+            <div class="empty text-center p-5">
+              <i class="pi pi-folder-open text-muted fs-1 mb-3 d-block" aria-hidden="true"></i>
+              <h3 class="h5">No Clinical Records Found</h3>
+              <p class="text-muted small mb-0">{{ hasFilters ? 'Try a different search, filter or period.' : 'Create a consultation or discharge summary to see it here.' }}</p>
+            </div>
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</section>
+
+<!-- History of a record -->
+<p-dialog [visible]="!!historyOf()" (visibleChange)="!$event && historyOf.set(null)" [modal]="true" [draggable]="false"
+  [header]="'History · ' + (historyOf() ? label(historyOf()!) : '')" [style]="{ width: '30rem', maxWidth: '96vw' }">
+  @if (historyOf(); as h) {
+  <p class="text-muted small mb-3">{{ h.patientName }} · {{ h.kind }}</p>
+  <ol class="timeline">
+    @for (e of timeline(h); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    }
+  </ol>
+  }
+</p-dialog>

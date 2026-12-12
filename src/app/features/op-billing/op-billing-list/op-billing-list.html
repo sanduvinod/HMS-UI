@@ -1,0 +1,110 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">OP Billing</h1>
+    <p class="subtitle text-muted mb-0">Outpatient invoices, payments and balances, with the full history of every bill.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+  @if (canCreate) {
+  <button type="button" class="btn btn-primary btn-action register-btn" (click)="add()">
+    <i class="pi pi-plus" aria-hidden="true"></i>
+    <span>New Bill</span>
+  </button>
+  }
+  </div>
+</div>
+
+<section class="patient-dash mb-4" aria-label="OP billing dashboard">
+  <div class="dash-toolbar">
+    <div class="dash-title">
+      <i class="pi pi-chart-bar" aria-hidden="true"></i>
+      <span>OP Billing Dashboard</span>
+    </div>
+    <p-selectbutton class="period-switch" [options]="periodOptions" [ngModel]="period()" (ngModelChange)="onPeriodChange($event)"
+      optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" aria-label="Invoice period"></p-selectbutton>
+
+    @if (period() === 'custom') {
+    <div class="custom-range">
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="opFrom" [(ngModel)]="customFrom" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="opFrom">From Date</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-datepicker inputId="opTo" [(ngModel)]="customTo" (ngModelChange)="onCustomDatesChange()"
+          dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input"
+          [showClear]="true" appendTo="body" [fluid]="true" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+        <label for="opTo">To Date</label>
+      </p-floatlabel>
+    </div>
+    }
+  </div>
+
+  <hms-kpi-grid [items]="kpis()" label="Key figures" />
+</section>
+
+@if (error()) {
+  <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load OP invoices: ' + error()" (retry)="refresh()" />
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-receipt" aria-hidden="true"></i>
+      OP Invoices
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by invoice, patient or doctor..." searchLabel="Search OP invoices" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearchInput($event)" (reset)="resetFilters()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-12 col-sm-5 col-lg-3">
+      <p-floatlabel variant="on">
+        <p-select inputId="filterOpStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatusChange($event)"
+          optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="filterOpStatus">{{ L.status }}</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="invoices()" [lazy]="true" [numbered]="true"
+      [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
+      noun="invoices" label="Invoices table" [emptyMessage]="hasFilters ? 'No OP Invoices Found. Try a different search or period.' : 'No OP Invoices Found.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="number" let-d let-i="index">
+        <div class="patient-cell">
+              <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-receipt" aria-hidden="true"></i></span>
+              <span><button type="button" class="name-link text-nowrap" (click)="view(d)">{{ d.number }}</button><small class="text-muted cell-sub"><span class="sep"> · </span>{{ dateText(d.date) }}</small></span>
+            </div>
+      </ng-template>
+      <ng-template hmsCell="patient" let-d let-i="index">{{ d.patientName }}</ng-template>
+      <ng-template hmsCell="doctor" let-d let-i="index"><span class="doctor-cell"><b>{{ doctorName(d.doctor) }}</b>@if (doctorSpecialty(d.doctor)) { <small class="text-muted d-block">{{ doctorSpecialty(d.doctor) }}</small> }</span></ng-template>
+      <ng-template hmsCell="total" let-d let-i="index"><span class="fees">₹ {{ d.total | number:'1.2-2' }}</span></ng-template>
+      <ng-template hmsCell="paid" let-d let-i="index"><span class="fees">₹ {{ d.paid | number:'1.2-2' }}</span></ng-template>
+      <ng-template hmsCell="due" let-d let-i="index"><b class="fees" [class.text-danger]="d.due > 0">₹ {{ d.due | number:'1.2-2' }}</b></ng-template>
+      <ng-template hmsCell="status" let-d let-i="index"><span class="status status-pill" [attr.data-status]="d.status">{{ d.status }}</span></ng-template>
+      <ng-template hmsCell="actions" let-d>
+            <div class="pt-btn-group">
+              <button type="button" class="pt-btn view" title="View invoice" aria-label="View invoice" (click)="view(d)">
+                <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
+              </button>
+              <button type="button" class="pt-btn invoice" title="Invoice" aria-label="Invoice" (click)="invoice(d)">
+                <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
+              </button>
+              @if (canAddServices) {
+              <button type="button" class="pt-btn services" title="Add services" aria-label="Add services" (click)="addServices(d)">
+                <i class="pi pi-plus-circle" aria-hidden="true"></i><span class="pt-btn-text">Services</span>
+              </button>
+              }
+              @if (canCollect && d.due > 0) {
+              <button type="button" class="pt-btn edit" title="Collect payment" aria-label="Collect payment" (click)="collect(d)">
+                <i class="pi pi-wallet" aria-hidden="true"></i><span class="pt-btn-text">Collect</span>
+              </button>
+              }
+            </div>
+          </ng-template>
+    </hms-data-table>
+  </div>
+</section>

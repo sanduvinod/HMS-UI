@@ -1,0 +1,457 @@
+<div class="page-heading mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 w-100">
+    <div>
+      <p class="text-uppercase text-muted fw-semibold small mb-1">Hospital Administration &amp; Operations</p>
+      <h1 class="h2 mb-1">{{module}}</h1>
+      <p class="subtitle text-muted mb-0">Manage records, responsibilities and follow-ups.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </div>
+  </div>
+</div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+    <i class="pi pi-exclamation-circle fs-5 me-2"></i>
+    <div>{{error}}</div>
+  </div>
+}
+<app-toast [message]="notice" (cleared)="notice=''" />
+
+@if (module === 'Doctor payments') {
+  @if (openForm === 'share') {
+<p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [closable]="true" [closeOnEscape]="true" [blockScroll]="true" [style]="{ width: '56rem', maxWidth: '96vw' }" styleClass="create-dialog" (onHide)="openForm = ''">
+<ng-template #header>
+<div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="step-badge">01</span>
+        <span class="section-icon teal"><i class="pi pi-calculator" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">Calculate doctor entitlement</h2>
+          <p class="text-muted small mb-0">Based on net billed amounts after discounts, not cash collected.</p>
+        </div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+</ng-template>
+<form [formGroup]="shareForm" (ngSubmit)="prepareShare()" novalidate>
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-select inputId="shareSourceId" [options]="sources" optionLabel="patient" optionValue="id" [filter]="true" filterBy="id,patient"
+              formControlName="sourceId" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select">
+              <ng-template #selectedItem let-s>{{s.id}} · {{s.patient}} · {{money(s.total)}}</ng-template>
+              <ng-template #item let-s>{{s.id}} · {{s.patient}} · {{money(s.total)}}</ng-template>
+            </p-select>
+            <label for="shareSourceId">Source bill <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-select inputId="shareDoctorId" [options]="activeDoctors" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,specialty"
+              formControlName="doctorId" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+            <label for="shareDoctorId">Doctor <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+      </div>
+      @if (selectedSource) { <p class="small text-muted">Recorded bill doctor: {{selectedSource.doctor || 'Not specified'}}. Confirm the correct attribution before saving.</p> }
+      <div class="membership-payable p-3 rounded border bg-light mb-3">
+        <span class="small text-muted text-uppercase d-block">Calculated share</span>
+        <strong class="h4 text-primary d-block mb-1">{{money(estimatedShare)}}</strong>
+        <small class="text-muted">OP {{rates.op}}% · IP {{rates.ip}}% · Diagnostics {{rates.diagnostic}}% · Pharmacy {{rates.pharmacy}}%</small>
+      </div>
+      <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-secondary h-44-btn px-3" (click)="openForm = ''">Cancel</button>
+          <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving || !selectedSource">
+          @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+          <span>Save entitlement</span>
+        </button>
+      </div>
+    </form>
+</p-dialog>
+}
+
+  <section class="card directory shadow-sm p-4 mb-4">
+    <div class="card-title d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+      <div><h2 class="h5 mb-0">Doctor payout ledger <span class="count-pill badge bg-light text-primary border ms-2">{{filteredEarnings.length}}</span></h2></div>
+      <div class="d-flex align-items-center gap-2"><span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span><button type="button" class="btn btn-primary h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="openForm = 'share'"><i class="pi pi-plus"></i><span>Add Doctor Share</span></button></div>
+    </div>
+
+    <hms-filter-bar [search]="earningSearch" placeholder="Search doctor or source bill..." searchLabel="Search doctor or source bill" [hasFilters]="!(!earningSearch)" [busy]="loading" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="earningSearch = $event" (reset)="earningSearch=''" (refresh)="refreshList()" (exportCsv)="exportCsv()">
+  </hms-filter-bar>
+
+    <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading">
+      <hms-data-table [columns]="earningColumns" [rows]="filteredEarnings" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" [loading]="loading" noun="entries" label="Doctor entitlements table"
+        emptyMessage="No entitlements yet. Configure shares in Settings → Doctors.">
+        <ng-template hmsCell="doctorName" let-e><b>{{e.doctorName}}</b> <small class="text-muted">{{e.source}} · {{e.breakdown}}</small></ng-template>
+        <ng-template hmsCell="total" let-e><span class="number">{{money(e.total)}}</span></ng-template>
+        <ng-template hmsCell="paid" let-e><span class="number">{{money(paid(e))}}</span></ng-template>
+        <ng-template hmsCell="balance" let-e><span class="number fw-bold">{{money(e.total-paid(e))}}</span></ng-template>
+        <ng-template hmsCell="actions" let-e>
+          <div class="pt-btn-group">
+            <button type="button" class="pt-btn edit" [disabled]="paid(e)>=e.total" (click)="startPayment(e,'Doctor payment')" title="Record doctor payment" [attr.aria-label]="'Record payout for ' + e.doctorName">
+              <i class="pi pi-credit-card" aria-hidden="true"></i><span class="pt-btn-text">Pay</span>
+            </button>
+          </div>
+        </ng-template>
+      </hms-data-table>
+    </div>
+  </section>
+}
+
+@if (paymentTarget) {
+  <section class="card form-card shadow-sm p-4 mb-4 border-start border-4 border-primary">
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div><h2 class="h5 mb-0">{{paymentKind}} · {{paymentTarget.id}}</h2><p class="small text-muted mb-0">Outstanding {{money(paymentTarget.total-paid(paymentTarget))}}</p></div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+    <form [formGroup]="paymentForm" (ngSubmit)="pay()" novalidate>
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input pInputText id="opPaymentAmount" type="number" min=".01" step=".01" formControlName="paymentAmount" class="w-100">
+            <label for="opPaymentAmount">Amount (₹) <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-datepicker inputId="opPaymentDate" formControlName="paymentDate" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100" />
+            <label for="opPaymentDate">Date <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-select inputId="opPaymentMode" [options]="paymentModeOptions" formControlName="paymentMode" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+              [class.ng-invalid]="paymentSubmitted && paymentForm.controls.paymentMode.invalid" [class.ng-dirty]="paymentSubmitted"></p-select>
+            <label for="opPaymentMode">Mode <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <input pInputText id="opPaymentRef" formControlName="paymentReference" class="w-100">
+            <label for="opPaymentRef">Transaction reference</label>
+          </p-floatlabel>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-secondary h-44-btn px-4" [disabled]="saving" (click)="paymentTarget=null">Cancel</button>
+        <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving || !paymentAmount">
+          @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+          <span>Record payment</span>
+        </button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (module === 'Tasks') {
+  <hms-kpi-grid class="d-block mb-4" label="Task figures" [items]="taskKpis" />
+  <section class="card form-card shadow-sm p-4 mb-4">
+    <h2 class="h5 mb-2">Employee workspace</h2>
+    @if (live) {
+      <p class="text-muted small mb-0">Tasks are shown according to your access: managers see every employee's tasks, others see their own.</p>
+    } @else {
+      <p class="text-muted small mb-3">Preview selector only. Floor is an assigned work location, not live tracking.</p>
+      <p-floatlabel variant="on">
+        <p-select inputId="previewEmployeeSel" [options]="activeEmployees" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,role,department"
+          [ngModel]="previewEmployee || null" (ngModelChange)="previewEmployee = $event || ''" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select">
+          <ng-template #selectedItem let-e>{{e.name}} · {{e.role}}</ng-template>
+          <ng-template #item let-e>{{e.name}} · {{e.role}}</ng-template>
+        </p-select>
+        <label for="previewEmployeeSel">Preview as employee (Administrator when cleared)</label>
+      </p-floatlabel>
+    }
+  </section>
+
+  @if (!previewEmployee && openForm === 'task') {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-check-square" aria-hidden="true"></i></span>
+          <div><h2 class="h5 mb-0">Assign Task</h2></div>
+        </div>
+        <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+      </div>
+      <form [formGroup]="taskForm" (ngSubmit)="saveTask()" novalidate>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <input pInputText id="taskTitle" formControlName="title" maxlength="150" class="w-100"
+                [class.ng-invalid]="taskSubmitted && taskForm.controls.title.invalid" [class.ng-dirty]="taskSubmitted">
+              <label for="taskTitle">Task <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="taskEmployeeId" [options]="activeEmployees" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,department,role"
+                formControlName="employeeId" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+                [class.ng-invalid]="taskSubmitted && taskForm.controls.employeeId.invalid" [class.ng-dirty]="taskSubmitted">
+                <ng-template #selectedItem let-e>{{e.name}} · {{e.department}}</ng-template>
+                <ng-template #item let-e>{{e.name}} · {{e.department}}</ng-template>
+              </p-select>
+              <label for="taskEmployeeId">Employee <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="taskFloor" formControlName="floor" class="w-100">
+              <label for="taskFloor">Floor / ward override</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="taskDueDate" formControlName="due" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100" />
+              <label for="taskDueDate">Due date <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-select inputId="taskPriority" [options]="priorityOptions" formControlName="priority" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+              <label for="taskPriority">Priority</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12">
+            <p-floatlabel variant="on">
+              <textarea pTextarea [autoResize]="true" rows="3" id="taskNote" formControlName="note" class="w-100"></textarea>
+              <label for="taskNote">Instructions</label>
+            </p-floatlabel>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end">
+          <button type="button" class="btn btn-secondary h-44-btn px-3" (click)="openForm = ''">Cancel</button>
+          <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+            @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+            <span>Assign task</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="card directory shadow-sm p-4 mb-4">
+    <div class="card-title d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+      <div><h2 class="h5 mb-0">{{previewEmployee ? 'My tasks' : 'All employee tasks'}} <span class="count-pill badge bg-light text-primary border ms-2">{{visibleTasks.length}}</span></h2></div>
+      <div class="d-flex align-items-center gap-2"><span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>@if (!previewEmployee) {<button type="button" class="btn btn-primary h-44-btn px-3 d-inline-flex align-items-center gap-2" (click)="openForm = 'task'"><i class="pi pi-plus"></i><span>Assign Task</span></button>}</div>
+    </div>
+
+    <hms-filter-bar [search]="search" placeholder="Task, employee or floor..." searchLabel="Search tasks" [hasFilters]="!(!search&&!statusFilter)" [busy]="loading" [actions]="['reset', 'refresh', 'export']"
+    (searchChange)="search = $event" (reset)="search='';statusFilter=''" (refresh)="refreshList()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+        <p-floatlabel variant="on">
+          <p-select inputId="taskStatusFilter" [options]="taskStatusOptions" [ngModel]="statusFilter || null" (ngModelChange)="statusFilter = $event || ''" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select" aria-label="Task status"></p-select>
+          <label for="taskStatusFilter">Task status</label>
+        </p-floatlabel>
+      </div>
+  </hms-filter-bar>
+
+    <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading">
+      <hms-data-table [columns]="taskColumns" [rows]="visibleTasks" [numbered]="true" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" [loading]="loading" noun="tasks" label="Employee tasks table"
+        emptyMessage="No matching tasks.">
+        <ng-template hmsCell="title" let-t><b>{{t.title}}</b> <small class="text-muted">{{t.note || '—'}}</small></ng-template>
+        <ng-template hmsCell="employeeName" let-t>{{t.employeeName}} <small class="text-muted">{{t.floor}}</small></ng-template>
+        <ng-template hmsCell="due" let-t>{{t.due}}@if (t.due < today && !['Completed','Cancelled'].includes(t.status)) { <span class="badge bg-danger ms-1">Overdue</span> }</ng-template>
+        <ng-template hmsCell="status" let-t><span class="status" [attr.data-status]="t.status">{{t.status}}</span> <small class="text-muted">{{t.priority}}</small></ng-template>
+        <ng-template hmsCell="history" let-t>
+          <details><summary class="small text-primary">History ({{t.history.length}})</summary>@for (h of t.history; track $index) { <div class="small text-muted">{{h}}</div> }</details>
+        </ng-template>
+        <ng-template hmsCell="note" let-t>
+          @if (!['Completed','Cancelled'].includes(t.status)) {
+            <p-floatlabel variant="on">
+              <input pInputText [id]="'taskActionNote_' + t.id" [(ngModel)]="taskNotes[t.id]" aria-label="Task action note" class="w-100">
+              <label [for]="'taskActionNote_' + t.id">Progress / Reason</label>
+            </p-floatlabel>
+          } @else { <span class="small text-muted">Closed</span> }
+        </ng-template>
+        <ng-template hmsCell="actions" let-t>
+          @if (!['Completed','Cancelled'].includes(t.status)) {
+            <div class="pt-btn-group">
+              @if (t.status === 'Assigned' || t.status === 'Blocked') {
+                <button type="button" class="pt-btn view" (click)="moveTask(t,'In progress')" [attr.aria-label]="'Start ' + t.title"><i class="pi pi-play" aria-hidden="true"></i><span class="pt-btn-text">Start</span></button>
+              }
+              @if (t.status === 'In progress') {
+                <button type="button" class="pt-btn view" (click)="moveTask(t,'Blocked')" [attr.aria-label]="'Block ' + t.title"><i class="pi pi-ban" aria-hidden="true"></i><span class="pt-btn-text">Block</span></button>
+                <button type="button" class="pt-btn edit" (click)="moveTask(t,'Completed')" [attr.aria-label]="'Complete ' + t.title"><i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">Complete</span></button>
+              }
+              <button type="button" class="pt-btn cancel" (click)="moveTask(t,'Cancelled')" [attr.aria-label]="'Cancel ' + t.title"><i class="pi pi-times" aria-hidden="true"></i><span class="pt-btn-text">Cancel</span></button>
+            </div>
+          }
+        </ng-template>
+      </hms-data-table>
+    </div>
+  </section>
+}
+
+@if (schema.length) {
+  @if (openForm === 'record') {
+<p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [closable]="true" [closeOnEscape]="true" [blockScroll]="true" [style]="{ width: '56rem', maxWidth: '96vw' }" styleClass="create-dialog" (onHide)="openForm = ''">
+<ng-template #header>
+<div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
+        <div>
+          <h2 class="h5 mb-0">Add {{module}} record</h2>
+          <p class="text-muted small mb-0">
+            @if (module === 'MRD') { Document index and review tracker. }
+            @if (module === 'Insurance / TPA') { Track preauthorization and claims. }
+            @if (module === 'Operation theatre') { Schedule and checklist. }
+            @if (module === 'Equipment') { Asset register and maintenance dates. }
+          </p>
+        </div>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Required</span>
+    </div>
+</ng-template>
+<form [formGroup]="dynamicRecordForm" (ngSubmit)="saveRecord()" novalidate>
+      <div class="row g-3 mb-3">
+        @for (f of schema; track f.key) {
+          <div class="col-12 col-md-6">
+            @if (f.type === 'patient') {
+              <p-floatlabel variant="on">
+                <p-select [inputId]="'opField_' + f.key" [options]="patients" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,phone,id"
+                  [formControlName]="f.key" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="recordSubmitted && f.required && !draft[f.key]?.trim()" [class.ng-dirty]="recordSubmitted">
+                  <ng-template #selectedItem let-p>{{p.name}} · {{p.phone}}</ng-template>
+                  <ng-template #item let-p>{{p.name}} · {{p.phone}}</ng-template>
+                </p-select>
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else if (f.type === 'employee') {
+              <p-floatlabel variant="on">
+                <p-select [inputId]="'opField_' + f.key" [options]="activeEmployees" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,role,department"
+                  [formControlName]="f.key" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="recordSubmitted && f.required && !draft[f.key]?.trim()" [class.ng-dirty]="recordSubmitted"></p-select>
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else if (f.type === 'doctor') {
+              <p-floatlabel variant="on">
+                <p-select [inputId]="'opField_' + f.key" [options]="activeDoctors" optionLabel="name" optionValue="id" [filter]="true" filterBy="name,specialty"
+                  [formControlName]="f.key" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"
+                  [class.ng-invalid]="recordSubmitted && f.required && !draft[f.key]?.trim()" [class.ng-dirty]="recordSubmitted"></p-select>
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else if (f.type === 'textarea') {
+              <p-floatlabel variant="on">
+                <textarea pTextarea [autoResize]="true" rows="3" [id]="'opField_' + f.key" [formControlName]="f.key" maxlength="3000" class="w-100"></textarea>
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else if (f.type === 'date') {
+              <p-floatlabel variant="on">
+                <p-datepicker [inputId]="'opField_' + f.key" [formControlName]="f.key" dateFormat="yy-mm-dd" dataType="string" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100" />
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else if (f.type === 'time') {
+              <p-floatlabel variant="on">
+                <p-datepicker [inputId]="'opField_' + f.key" [ngModel]="timeToDate(draft[f.key])" [ngModelOptions]="{standalone: true}" (ngModelChange)="pickDynamicTime(f.key, $event)" [timeOnly]="true" hourFormat="24" [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100" />
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            } @else {
+              <p-floatlabel variant="on">
+                <input pInputText [id]="'opField_' + f.key" [type]="f.type" [formControlName]="f.key" maxlength="200" min="0" step=".01" class="w-100"
+                  [class.ng-invalid]="recordSubmitted && f.required && !draft[f.key]?.trim()" [class.ng-dirty]="recordSubmitted">
+                <label [for]="'opField_' + f.key">{{f.label}}@if (f.required) { <span class="text-danger">*</span> }</label>
+              </p-floatlabel>
+            }
+          </div>
+        }
+      </div>
+      <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-secondary h-44-btn px-3" (click)="openForm = ''">Cancel</button>
+          <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+          @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+          <span>Create record</span>
+        </button>
+      </div>
+    </form>
+</p-dialog>
+}
+
+  <app-register-board [module]="registerModule" (addRecord)="openForm = 'record'" (openRecord)="openRegisterRow($event)" />
+
+  @if (selected && selected.module === module) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div><h2 class="h5 mb-0">{{selected.id}} · Record details</h2></div>
+        <button type="button" class="btn-close" (click)="selected=null" aria-label="Close"></button>
+      </div>
+
+      @if (module === 'Insurance / TPA' && ['Draft','Submitted','Query'].includes(selected.status)) {
+        <p-floatlabel variant="on" class="mb-3">
+          <input pInputText id="tpaApprovedAmt" type="number" min="0" step=".01" [(ngModel)]="selected.fields['approved']" class="w-100">
+          <label for="tpaApprovedAmt">Approved amount (₹)</label>
+        </p-floatlabel>
+      }
+      <dl class="record-grid mb-3">
+        @for (f of schema; track f.key) {
+          <dt>{{f.label}}</dt>
+          <dd>{{selected.fields[f.key] || '—'}}</dd>
+        }
+      </dl>
+
+      @if (module === 'Equipment' && canManageRecords) {
+        <form [formGroup]="equipmentCheckForm" class="galen-equipment-check card p-3 bg-light border mb-3" novalidate>
+          <h3 class="h6 mb-1">Daily equipment presence verification</h3>
+          <p class="small text-muted mb-3">Take a new photo every day.</p>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <p-select inputId="equipmentStatusSel" [options]="equipmentStatusOptions" optionLabel="label" optionValue="value" formControlName="equipmentPresent" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+                <label for="equipmentStatusSel">Today’s status</label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-4"><label class="form-label small text-muted mb-1">Take photo <input class="form-control mt-1" type="file" accept="image/*" capture="environment" (change)="captureEquipment($event)"></label></div>
+            <div class="col-12 col-md-4">
+              <p-floatlabel variant="on">
+                <input pInputText id="equipmentNoteInput" formControlName="equipmentNote" class="w-100">
+                <label for="equipmentNoteInput">Notes (Room, serial, inspection)</label>
+              </p-floatlabel>
+            </div>
+          </div>
+          @if (equipmentPhoto) { <img [src]="equipmentPhoto" alt="Equipment verification preview" style="width:120px;height:95px;object-fit:cover;border-radius:12px" class="mb-2 d-block"> }
+          <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-primary h-44-btn px-4" [disabled]="saving" (click)="saveEquipmentCheck()">
+              @if (saving) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner> }
+              <span>Submit today's check</span>
+            </button>
+          </div>
+          @for (check of equipmentChecks; track check.recordId + check.date) {
+            @if (check.recordId === selected.id) {
+              <p class="mt-2 mb-1 small"><b>{{check.date}}</b> · {{check.present ? 'Present' : 'Missing'}} · {{check.note}}</p>
+              @if (check.photo) { <img [src]="check.photo" alt="Stored equipment check" width="120" class="rounded border"> }
+            }
+          }
+        </form>
+      }
+
+      <details open class="mb-3">
+        <summary class="fw-semibold small text-muted mb-1">History</summary>
+        @for (h of selected.history; track $index) { <p class="small mb-1">{{h}}</p> }
+      </details>
+
+      @if (canManageRecords) {
+        <form [formGroup]="recordActionForm" (ngSubmit)="changeRecord(selected,nextStatus)" novalidate>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <p-select inputId="recordNextStatus" [options]="statuses" formControlName="nextStatus" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+                <label for="recordNextStatus">Next status <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+            <div class="col-12 col-md-6">
+              <p-floatlabel variant="on">
+                <textarea pTextarea [autoResize]="true" rows="3" id="recordActionNote" formControlName="actionNote" class="w-100"></textarea>
+                <label for="recordActionNote">Review / action note <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary h-44-btn px-4">Update status</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+}

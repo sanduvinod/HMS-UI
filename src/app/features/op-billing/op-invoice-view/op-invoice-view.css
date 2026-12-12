@@ -1,0 +1,27 @@
+
+.status[data-status='Paid'] { background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success); }
+.status[data-status='Part paid'] { background: #fff7e6; border-color: #f3d99b; color: #9a6700; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheet-table { width: 100%; border-collapse: collapse; }
+.sheet-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.sheet-table th.num { text-align: right; }
+.sheet-table td { padding: 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.totals { margin-left: auto; max-width: 320px; margin-top: 12px; }
+.totals div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; }
+.totals .grand { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; font-size: 16px; font-weight: 700; }
+.totals .due-row { color: var(--kpi-rose); font-weight: 700; }
+.table-scroll { overflow-x: auto; }
+
+.view-sections { display: flex; flex-direction: column; min-width: 0; }
+.view-side { min-width: 0; }
+.sheet-table td.services-cell { min-width: 180px; white-space: normal; }
+.view-sections > .collect-card { order: -1; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--surface-2); }
+@media (max-width: 575.98px) {
+  .collect-card form .btn-action, .collect-card .queue-save .btn-action { width: 100%; }
+  .new-service .btn-action { flex: 1 1 0; }
+}
+@media print {
+  .save-bar, .no-print, .view-side, .collect-card { display: none !important; }
+}

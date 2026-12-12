@@ -1,0 +1,274 @@
+<div class="page-head mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+  <div>
+    <h1 class="h4 mb-1">Onboard New Hospital</h1>
+    <p class="subtitle text-muted mb-0">
+      Register hospital DM &amp; HO identity, statutory tax/incorporation documents, address, and initial admin.
+    </p>
+  </div>
+
+</div>
+
+@if (createdHospital) {
+  <div class="card p-4 shadow-sm border-0">
+    <h2 class="h5 text-success mb-2">Hospital Onboarded Successfully</h2>
+    <p class="text-muted mb-3">
+      <strong>{{ createdHospital.name }}</strong> (DM &amp; HO: <code>{{ createdHospital.code }}</code>) is ready.
+    </p>
+    <div class="p-3 rounded border bg-light mb-3">
+      <div><strong>Admin Username:</strong> <code>{{ createdHospital.adminUsername }}</code></div>
+      <div><strong>Admin Email:</strong> {{ createdHospital.adminEmail }}</div>
+      @if (createdHospital.generatedTemporaryPassword) {
+        <div><strong>Temporary Password:</strong> <code>{{ createdHospital.generatedTemporaryPassword }}</code></div>
+      }
+    </div>
+    <div>
+      <button type="button" class="btn btn-primary h-44-btn px-4" (click)="backToHospitals()">Return to Hospital Management</button>
+    </div>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="card p-4 shadow-sm border-0">
+    @if (error) {
+      <div class="alert alert-danger mb-3" role="alert">{{ error }}</div>
+    }
+
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-2">
+        <span class="step-badge">01</span>
+        <span class="section-icon blue"><i class="pi pi-building" aria-hidden="true"></i></span>
+        <h3 class="h6 mb-0">Hospital Identity &amp; Registration</h3>
+      </div>
+      <span class="required-note small text-muted"><span class="text-danger">*</span> Mandatory</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbName" pInputText formControlName="name" (input)="updateSuggestedUsername()" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.name.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbName">Hospital Display Name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (submitted && form.controls.name.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">Hospital name is required.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbCode" pInputText formControlName="code" (input)="updateSuggestedUsername()" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.code.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbCode">Hospital DM &amp; HO <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (submitted && form.controls.code.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">Hospital DM &amp; HO is required.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbGst" pInputText formControlName="gstin" class="w-100 text-uppercase" maxlength="15"
+            [class.ng-invalid]="submitted && form.controls.gstin.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbGst">GST Number <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (submitted && form.controls.gstin.invalid) {
+          <small class="field-error text-danger d-block mt-1">Enter a valid 15-character GST Number.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbPan" pInputText formControlName="panNumber" class="w-100 text-uppercase" maxlength="10"
+            [class.ng-invalid]="submitted && form.controls.panNumber.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbPan">PAN Number <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (submitted && form.controls.panNumber.invalid) {
+          <small class="field-error text-danger d-block mt-1">Enter a valid 10-character PAN (e.g. ABCDE1234F).</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbInc" pInputText formControlName="incorporationNumber" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.incorporationNumber.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbInc">Company Incorporation Number <span class="text-danger">*</span></label>
+        </p-floatlabel>
+        @if (submitted && form.controls.incorporationNumber.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">Company incorporation number is required.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label small fw-semibold">Hospital DM &amp; HO PDF Upload <span class="text-danger">*</span></label>
+        <input type="file" accept="application/pdf,.pdf" class="form-control"
+          (change)="onFileSelected($event, 'dmHoDocumentUrl', 'dm-ho', true)" />
+        @if (uploadingDoc['dmHoDocumentUrl']) { <small class="text-muted">Uploading PDF...</small> }
+        @else if (uploadedNames['dmHoDocumentUrl']) { <small class="text-success">Uploaded: {{ uploadedNames['dmHoDocumentUrl'] }}</small> }
+        @if (submitted && form.controls.dmHoDocumentUrl.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">Hospital DM &amp; HO PDF upload is mandatory.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label small fw-semibold">GST Document Upload <span class="text-danger">*</span></label>
+        <input type="file" accept=".pdf,image/*" class="form-control"
+          (change)="onFileSelected($event, 'gstDocumentUrl', 'gst')" />
+        @if (uploadingDoc['gstDocumentUrl']) { <small class="text-muted">Uploading...</small> }
+        @else if (uploadedNames['gstDocumentUrl']) { <small class="text-success">Uploaded: {{ uploadedNames['gstDocumentUrl'] }}</small> }
+        @if (submitted && form.controls.gstDocumentUrl.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">GST document upload is mandatory.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label small fw-semibold">PAN Document Upload <span class="text-danger">*</span></label>
+        <input type="file" accept=".pdf,image/*" class="form-control"
+          (change)="onFileSelected($event, 'panDocumentUrl', 'pan')" />
+        @if (uploadingDoc['panDocumentUrl']) { <small class="text-muted">Uploading...</small> }
+        @else if (uploadedNames['panDocumentUrl']) { <small class="text-success">Uploaded: {{ uploadedNames['panDocumentUrl'] }}</small> }
+        @if (submitted && form.controls.panDocumentUrl.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">PAN document upload is mandatory.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label small fw-semibold">Company Incorporation Document Upload <span class="text-danger">*</span></label>
+        <input type="file" accept=".pdf,image/*" class="form-control"
+          (change)="onFileSelected($event, 'incorporationDocumentUrl', 'incorporation')" />
+        @if (uploadingDoc['incorporationDocumentUrl']) { <small class="text-muted">Uploading...</small> }
+        @else if (uploadedNames['incorporationDocumentUrl']) { <small class="text-success">Uploaded: {{ uploadedNames['incorporationDocumentUrl'] }}</small> }
+        @if (submitted && form.controls.incorporationDocumentUrl.hasError('required')) {
+          <small class="field-error text-danger d-block mt-1">Company incorporation document upload is mandatory.</small>
+        }
+      </div>
+
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbLegalName" pInputText formControlName="legalName" class="w-100" />
+          <label for="onbLegalName">Registered Legal Entity Name</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbRegNo" pInputText formControlName="registrationNumber" class="w-100" />
+          <label for="onbRegNo">Clinical / Statutory Registration Number</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-2">
+        <span class="step-badge">02</span>
+        <span class="section-icon teal"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
+        <h3 class="h6 mb-0">Contact &amp; Physical Address</h3>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbEmail" pInputText type="email" formControlName="contactEmail" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.contactEmail.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbEmail">Contact Email <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbPhone" pInputText type="tel" formControlName="contactPhone" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.contactPhone.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbPhone">Contact Phone <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbHelpline" pInputText type="tel" formControlName="emergencyHelpline" class="w-100" />
+          <label for="onbHelpline">Emergency Helpline</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbAddr1" pInputText formControlName="addressLine1" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.addressLine1.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbAddr1">Address Line 1 <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="onbAddr2" pInputText formControlName="addressLine2" class="w-100" />
+          <label for="onbAddr2">Address Line 2</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbCity" pInputText formControlName="city" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.city.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbCity">City <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbState" pInputText formControlName="state" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.state.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbState">State <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbPin" pInputText formControlName="postalCode" class="w-100"
+            [class.ng-invalid]="submitted && form.controls.postalCode.invalid" [class.ng-dirty]="submitted" />
+          <label for="onbPin">Postal Code / PIN <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-2">
+        <span class="step-badge">03</span>
+        <span class="section-icon blue"><i class="pi pi-building" aria-hidden="true"></i></span>
+        <h3 class="h6 mb-0">Initial Hospital Admin &amp; License</h3>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbAdminUser" pInputText formControlName="adminUsername" (input)="onAdminUsernameInput()" class="w-100" />
+          <label for="onbAdminUser">Initial Admin Username (optional)</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <input id="onbAdminEmail" pInputText type="email" formControlName="adminEmail" class="w-100" />
+          <label for="onbAdminEmail">Initial Admin Email (optional)</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <p-floatlabel variant="on">
+          <p-select inputId="onbPlan" [options]="planOptions" optionLabel="label" optionValue="value" formControlName="planId" class="w-100"
+          [filter]="true"
+          filterBy="label"
+          [resetFilterOnHide]="true"></p-select>
+          <label for="onbPlan">Subscription Plan (optional)</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+      <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="backToHospitals()" [disabled]="saving">Cancel</button>
+      <button type="submit" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" [disabled]="saving">
+        @if (saving) {
+          <p-progressspinner strokeWidth="6" styleClass="btn-spinner"></p-progressspinner>
+        }
+        <span>{{ saving ? 'Onboarding...' : 'Onboard Hospital' }}</span>
+      </button>
+    </div>
+  </form>
+}

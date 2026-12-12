@@ -1,0 +1,94 @@
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi pi-inbox" aria-hidden="true"></i> Requests From The Wards <span class="count-pill badge bg-light text-primary border ms-2">{{ indents().totalAll }}</span></span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+  <hms-filter-bar [search]="search" placeholder="Search by indent, patient, bed or item..." searchLabel="Search the indents" [hasFilters]="hasFilters"
+    [busy]="indents().loading" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="phStatus" [options]="statusOptions" [ngModel]="statusFilter" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+        <label for="phStatus">Status</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="phPriority" [options]="priorityOptions" [ngModel]="priorityFilter" (ngModelChange)="onPriority($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by priority"></p-select>
+        <label for="phPriority">Priority</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="indents().loading">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="indents().items" [lazy]="true" [numbered]="true" [total]="indents().total" [first]="firstRow()"
+      [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="indents().loading" noun="requests" label="Ward requests table"
+      [emptyMessage]="hasFilters ? 'No ward requests found. Try a different search, status or period.' : 'No ward requests found. Requests raised by the nurses for pharmacy will appear here.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="number" let-i let-n="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="n % 3 === 1" [class.peach]="n % 3 === 2"><i class="pi pi-inbox" aria-hidden="true"></i></span>
+          <span><b>{{ i.indentNumber }}</b> <small class="text-muted">By {{ i.nurseName }}</small></span>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="patient" let-i>{{ i.patientName }} <small class="text-muted">Bed {{ i.bedNumber }}</small></ng-template>
+      <ng-template hmsCell="item" let-i>{{ i.item }} <small class="text-muted">Qty {{ i.quantity }} · Ref {{ i.reference }}</small></ng-template>
+      <ng-template hmsCell="priority" let-i><span [class.urgent]="i.priority === 'Urgent'">{{ i.priority }}</span></ng-template>
+      <ng-template hmsCell="status" let-i><span class="status" [attr.data-status]="i.status">{{ i.status }}</span></ng-template>
+      <ng-template hmsCell="actions" let-i>
+        <div class="pt-btn-group">
+          @if (canWork && i.status === 'Requested') {
+          <button type="button" class="pt-btn edit" title="Accept this request" aria-label="Accept request" (click)="openAction(i, 'Accepted')">
+            <i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">Accept</span>
+          </button>
+          }
+          @if (canWork && i.status === 'Accepted') {
+          <button type="button" class="pt-btn invoice" title="Mark as completed" aria-label="Complete request" (click)="openAction(i, 'Completed')">
+            <i class="pi pi-check-circle" aria-hidden="true"></i><span class="pt-btn-text">Complete</span>
+          </button>
+          }
+          @if (canWork && (i.status === 'Requested' || i.status === 'Accepted')) {
+          <button type="button" class="pt-btn cancel" title="Reject this request" aria-label="Reject request" (click)="openAction(i, 'Rejected')">
+            <i class="pi pi-times" aria-hidden="true"></i><span class="pt-btn-text">Reject</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="Request history" aria-label="Request history" (click)="historyOf.set(i)">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">History</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!action()" (visibleChange)="!$event && closeAction()" [modal]="true" [draggable]="false"
+  [header]="action()?.status === 'Accepted' ? 'Accept Request' : action()?.status === 'Completed' ? 'Complete Request' : 'Reject Request'"
+  [style]="{ width: '32rem', maxWidth: '96vw' }">
+  @if (action(); as a) {
+  <p class="text-muted small mb-3"><b>{{ a.indent.indentNumber }}</b> · {{ a.indent.item }} (quantity {{ a.indent.quantity }}) for {{ a.indent.patientName }}, bed {{ a.indent.bedNumber }}.</p>
+  <p-floatlabel variant="on">
+    <textarea pTextarea id="phNote" rows="3" class="w-100" [(ngModel)]="note" maxlength="300" [class.ng-invalid]="!!noteError" [class.ng-dirty]="!!noteError"></textarea>
+    <label for="phNote">{{ a.status === 'Completed' ? 'Dispensing or sale reference' : a.status === 'Rejected' ? 'Reason' : 'Note (optional)' }}@if (a.status !== 'Accepted') { <span class="text-danger"> *</span> }</label>
+  </p-floatlabel>
+  @if (noteError) { <small class="field-error text-danger d-block mt-1">{{ noteError }}</small> }
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeAction()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmAction()" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ action()?.status === 'Accepted' ? 'Accept' : action()?.status === 'Completed' ? 'Complete' : 'Reject' }}</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!historyOf()" (visibleChange)="!$event && historyOf.set(null)" [modal]="true" [draggable]="false"
+  [header]="'History · ' + (historyOf()?.indentNumber ?? '')" [style]="{ width: '30rem', maxWidth: '96vw' }">
+  @if (historyOf(); as h) {
+  <p class="text-muted small mb-3">{{ h.item }} · {{ h.patientName }}</p>
+  <ol class="timeline">
+    @for (e of timeline(h.history); track $index) {
+    <li class="timeline-item">
+      <span class="timeline-dot" aria-hidden="true"></span>
+      <div class="timeline-body"><div class="timeline-head"><b>{{ e.text }}</b>@if (e.when) { <span class="timeline-when">{{ e.when }}</span> }</div></div>
+    </li>
+    } @empty {
+    <li class="timeline-empty">Nothing has happened to this request yet.</li>
+    }
+  </ol>
+  }
+</p-dialog>

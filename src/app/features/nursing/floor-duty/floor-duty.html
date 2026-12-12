@@ -1,0 +1,253 @@
+<section class="card form-card shadow-sm p-4 mb-4" aria-labelledby="floorDutyTitle">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 pb-2 border-bottom">
+    <div>
+      <h2 id="floorDutyTitle" class="h5 mb-0">Floors &amp; Nurse Duty</h2>
+      <p class="text-muted small mb-0">Who is responsible for each floor now, shift handovers and their history.</p>
+    </div>
+    <div class="btn-group" role="tablist" aria-label="Floor duty views">
+      <button type="button" class="btn btn-sm" [class.btn-primary]="tab === 'board'" [class.btn-light]="tab !== 'board'" (click)="setTab('board')" role="tab" [attr.aria-selected]="tab === 'board'">Duty board</button>
+      <button type="button" class="btn btn-sm" [class.btn-primary]="tab === 'history'" [class.btn-light]="tab !== 'history'" (click)="setTab('history')" role="tab" [attr.aria-selected]="tab === 'history'">History</button>
+      @if (canManageFloors) {
+        <button type="button" class="btn btn-sm" [class.btn-primary]="tab === 'floors'" [class.btn-light]="tab !== 'floors'" (click)="setTab('floors')" role="tab" [attr.aria-selected]="tab === 'floors'">Manage floors</button>
+      }
+    </div>
+  </div>
+
+  @if (error) { <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div> }
+  @if (notice) { <div class="alert alert-success py-2 small" role="status">{{ notice }}</div> }
+
+  @if (tab === 'board') {
+    @if (!activeFloors.length && !loading) {
+      <p class="text-muted small mb-0">No floors yet.@if (canManageFloors) { Create them under <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="setTab('floors')">Manage floors</button>.} @else { Ask an administrator to create them. }</p>
+    }
+    <div class="row g-3">
+      @for (f of activeFloors; track f.id) {
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="border rounded p-3 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div><b>{{ f.name }}</b>@if (f.description) { <small class="text-muted d-block">{{ f.description }}</small> }</div>
+              @if (f.currentDuty) { <span class="badge bg-success-subtle text-success border border-success-subtle">On duty</span> }
+              @else { <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">No nurse</span> }
+            </div>
+            @if (f.currentDuty; as d) {
+              <div class="mt-2 small">
+                <div><i class="pi pi-user me-1" aria-hidden="true"></i><b>{{ d.nurseName }}</b> since {{ when(d.startedAtUtc) }}</div>
+                @if (d.receivedNotes) { <div class="mt-1 text-muted" style="white-space:pre-line">Received: {{ d.receivedNotes }}</div> }
+              </div>
+            }
+            @if (canWrite) {
+              <div class="mt-auto pt-3 d-flex gap-2">
+                @if (f.currentDuty) {
+                  <button type="button" class="btn btn-sm btn-primary" (click)="open('handover', f)">Hand over / End duty</button>
+                } @else {
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="open('start', f)">Start duty</button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'history') {
+    <div class="mb-3" style="max-width: 320px">
+      <p-select [options]="historyFloorOptions" [(ngModel)]="historyFloor" (ngModelChange)="loadHistory()" optionLabel="label" optionValue="value"
+        [filter]="true" filterBy="label" appendTo="body" styleClass="w-100 h-44-select" ariaLabel="Filter history by floor" />
+    </div>
+    @for (d of history; track d.id) {
+      <div class="border rounded p-2 mb-2 small">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+          <span><b>{{ d.floorName }}</b> · {{ d.nurseName }}</span>
+          <span class="text-muted">{{ when(d.startedAtUtc) }} → {{ d.endedAtUtc ? when(d.endedAtUtc) : 'on duty now' }}</span>
+        </div>
+        @if (d.endedAtUtc) {
+          <div class="mt-1">@if (d.handedOverToName) { Handed over to <b>{{ d.handedOverToName }}</b> } @else { Duty ended without handover }@if (d.endedByName) { <span class="text-muted"> · recorded by {{ d.endedByName }}</span> }</div>
+          @if (d.handoverNotes) { <div class="text-muted" style="white-space:pre-line">Notes: {{ d.handoverNotes }}</div> }
+          @if (d.pendingTasks) { <div class="text-muted" style="white-space:pre-line">Pending: {{ d.pendingTasks }}</div> }
+        }
+      </div>
+    } @empty { <p class="text-muted small mb-0">No duties recorded yet.</p> }
+  }
+
+  @if (tab === 'floors' && canManageFloors) {
+    <div class="d-flex justify-content-end mb-2">
+      <button type="button" class="btn btn-sm btn-primary" (click)="editFloor()"><i class="pi pi-plus me-1"></i>New floor</button>
+    </div>
+    @if (editing; as e) {
+      <div class="border rounded p-3 mb-3 bg-light">
+        <div class="row g-2">
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on"><input pInputText id="floorName" class="w-100" [(ngModel)]="e.name" maxlength="100"
+              [class.ng-invalid]="floorSubmitted && !e.name.trim()" [class.ng-dirty]="floorSubmitted" [attr.aria-invalid]="floorSubmitted && !e.name.trim()" aria-required="true" />
+              <label for="floorName">Floor name <span class="text-danger">*</span></label></p-floatlabel>
+            @if (floorSubmitted && !e.name.trim()) {
+              <div class="invalid-feedback d-block">Enter a floor name.</div>
+            }
+          </div>
+          <div class="col-12 col-md-5"><p-floatlabel variant="on"><input pInputText id="floorDesc" class="w-100" [(ngModel)]="e.description" maxlength="500" /><label for="floorDesc">Description</label></p-floatlabel></div>
+          <div class="col-6 col-md-1"><p-floatlabel variant="on"><input pInputText id="floorOrder" type="number" class="w-100" [(ngModel)]="e.sortOrder" /><label for="floorOrder">Order</label></p-floatlabel></div>
+          <div class="col-6 col-md-2 d-flex align-items-end"><div class="form-check"><input id="floorActive" type="checkbox" class="form-check-input" [(ngModel)]="e.isActive" /><label class="form-check-label small" for="floorActive">Active</label></div></div>
+          <div class="col-12 col-md-4 d-flex align-items-end"><div class="form-check"><input id="floorOp" type="checkbox" class="form-check-input" [(ngModel)]="e.servesOutpatients" /><label class="form-check-label small" for="floorOp">Nurse on this floor handles outpatients (OP)</label></div></div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-sm btn-primary" (click)="saveFloor()" [disabled]="saving">Save floor</button>
+          <button type="button" class="btn btn-sm btn-light border" (click)="editing = null; floorSubmitted = false; error = ''">Cancel</button>
+        </div>
+      </div>
+    }
+    <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading || recentDutyLoading">
+      <hms-data-table [columns]="floorColumns" [rows]="floors" [numbered]="true" [paginator]="floors.length > 10" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]"
+        [loading]="loading || recentDutyLoading" noun="floors" label="Floors table" emptyMessage="No floors yet. Add the first one.">
+        <ng-template hmsCell="name" let-f>
+          <span class="fw-semibold">{{ f.name }}</span>
+          @if (f.isActive) { <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">Active</span> }
+          @else { <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-1">Inactive</span> }
+        </ng-template>
+        <ng-template hmsCell="description" let-f>{{ f.description || '—' }}</ng-template>
+        <ng-template hmsCell="sortOrder" let-f>{{ f.sortOrder }}</ng-template>
+        <ng-template hmsCell="latest" let-f>
+          @let duty = recentDutyByFloor[f.id];
+          @if (duty) { {{ duty.nurseName }} }
+          @else if (recentDutyLoading) { <span class="text-muted">Loading…</span> }
+          @else if (recentDutiesLoaded) { <span class="text-muted">No duty recorded</span> }
+          @else { <span class="text-danger">Unavailable</span> }
+        </ng-template>
+        <ng-template hmsCell="started" let-f>@let duty = recentDutyByFloor[f.id]; {{ duty ? when(duty.startedAtUtc) : (recentDutiesLoaded ? '—' : 'Unavailable') }}</ng-template>
+        <ng-template hmsCell="ended" let-f>
+          @let duty = recentDutyByFloor[f.id];
+          @if (duty) {
+            @if (duty.endedAtUtc) { {{ when(duty.endedAtUtc) }} }
+            @else { <span class="badge bg-success-subtle text-success border border-success-subtle">On duty</span> }
+          } @else { {{ recentDutiesLoaded ? '—' : 'Unavailable' }} }
+        </ng-template>
+        <ng-template hmsCell="actions" let-f>
+          <div class="pt-btn-group">
+            <button type="button" class="pt-btn view" (click)="viewFloor(f)" title="View floor" [attr.aria-label]="'View ' + f.name"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+            <button type="button" class="pt-btn edit" (click)="editFloor(f)" title="Edit floor" [attr.aria-label]="'Edit ' + f.name"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span></button>
+          </div>
+        </ng-template>
+      </hms-data-table>
+    </div>
+  }
+</section>
+
+@if (viewingFloor; as viewed) {
+  <div class="detail-overlay" (click)="closeFloorView()"></div>
+  <section class="detail-panel floor-view-panel" role="dialog" aria-modal="true" aria-labelledby="floorViewTitle">
+    <div class="detail-top">
+      <div>
+        <span class="floor-duty-eyebrow">FLOOR DETAILS</span>
+        <h2 id="floorViewTitle" class="h5 mb-0">{{ viewed.name }}</h2>
+      </div>
+      <button type="button" class="icon-button" aria-label="Close floor details" (click)="closeFloorView()">×</button>
+    </div>
+    <div class="floor-view-panel__body">
+      <div class="floor-view-detail">
+        <small>Description</small>
+        <strong>{{ viewed.description || 'No description provided.' }}</strong>
+      </div>
+      <div class="floor-view-detail">
+        <small>Display order</small>
+        <strong>{{ viewed.sortOrder }}</strong>
+      </div>
+      <div class="floor-view-detail">
+        <small>Floor status</small>
+        @if (viewed.isActive) {
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+        } @else {
+          <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>
+        }
+      </div>
+      <h3 class="h6 mb-0">Latest nursing duty</h3>
+      @if (recentDutyLoading) {
+        <p class="text-muted mb-0">Loading duty details…</p>
+      } @else if (recentDutyByFloor[viewed.id]; as duty) {
+        <div class="floor-view-detail">
+          <small>Nurse</small>
+          <strong>{{ duty.nurseName }}</strong>
+        </div>
+        <div class="floor-view-detail">
+          <small>Started</small>
+          <strong>{{ when(duty.startedAtUtc) }}</strong>
+        </div>
+        <div class="floor-view-detail">
+          <small>Ended</small>
+          <strong>{{ duty.endedAtUtc ? when(duty.endedAtUtc) : 'On duty' }}</strong>
+        </div>
+      } @else if (recentDutiesLoaded) {
+        <p class="text-muted mb-0">No nursing duty has been recorded for this floor.</p>
+      } @else {
+        <p class="text-danger mb-0">Duty history is unavailable.</p>
+      }
+    </div>
+    <footer class="floor-view-panel__footer">
+      <button type="button" class="btn btn-light border h-44-btn px-4" (click)="closeFloorView()">Close</button>
+      <button type="button" class="btn btn-primary h-44-btn px-4" (click)="editFloor(viewed)"><i class="pi pi-pencil me-1" aria-hidden="true"></i>Edit floor</button>
+    </footer>
+  </section>
+}
+
+@if (mode; as m) {
+  <div class="detail-overlay" (click)="cancel()"></div>
+  <section class="detail-panel floor-duty-panel" role="dialog" aria-modal="true" aria-labelledby="dutyDialogTitle">
+    <header class="floor-duty-panel__header">
+      <span class="floor-duty-panel__icon" aria-hidden="true"><i [class]="m.kind === 'start' ? 'pi pi-clock' : 'pi pi-sync'"></i></span>
+      <div class="floor-duty-panel__heading">
+        <span class="floor-duty-eyebrow">{{ m.kind === 'start' ? 'SHIFT ASSIGNMENT' : 'SHIFT HANDOVER' }}</span>
+        <h2 id="dutyDialogTitle" class="h5 mb-1">{{ m.kind === 'start' ? 'Start duty' : 'Hand over' }}</h2>
+        <p class="mb-0">{{ m.kind === 'start' ? 'Assign an active nurse to this floor and record any starting notes.' : 'Pass responsibility to the next nurse with clear handover notes.' }}</p>
+      </div>
+      <button type="button" class="icon-button" aria-label="Close" (click)="cancel()">×</button>
+    </header>
+    <div class="floor-duty-panel__body">
+      <div class="floor-duty-floor-card">
+        <i class="pi pi-building" aria-hidden="true"></i>
+        <div>
+          <small>Selected floor</small>
+          <strong>{{ m.floor.name }}</strong>
+          @if (m.floor.description) { <span>{{ m.floor.description }}</span> }
+        </div>
+      </div>
+      @if (m.kind === 'handover' && m.floor.currentDuty; as d) {
+        <div class="floor-duty-current-card">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Current duty</span>
+          <p class="mb-0 mt-2"><strong>{{ d.nurseName }}</strong><span class="text-muted d-block small">On this floor since {{ when(d.startedAtUtc) }}</span></p>
+        </div>
+      }
+      <div class="floor-duty-field">
+        <p-floatlabel variant="on"><p-select inputId="dutyNurse" [options]="nurseOptions" [(ngModel)]="nurseId" optionLabel="label" optionValue="value" [filter]="true" filterBy="label"
+          appendTo="body" styleClass="w-100 h-44-select" ariaLabel="Choose a nurse" />
+          <label for="dutyNurse">{{ m.kind === 'start' ? 'Nurse taking the floor' : 'Incoming nurse' }}@if (m.kind === 'start') { <span class="text-danger">*</span> }</label></p-floatlabel>
+        @if (!nurses.length) {
+          <div class="floor-duty-empty-state" role="status">
+            <i class="pi pi-info-circle" aria-hidden="true"></i>
+            <div><strong>No active nursing staff</strong><span>Add an active employee in the Nursing department before starting a shift.</span></div>
+          </div>
+        }
+      </div>
+      <div class="floor-duty-field">
+        <p-floatlabel variant="on"><textarea pTextarea id="dutyNotes" class="w-100" rows="3" maxlength="2000" [(ngModel)]="notes"></textarea>
+          <label for="dutyNotes">{{ m.kind === 'start' ? 'Starting notes' : 'Handover notes' }}@if (m.kind === 'handover') { <span class="text-danger">*</span> }</label></p-floatlabel>
+      </div>
+      @if (m.kind === 'handover') {
+        <div class="floor-duty-field">
+          <p-floatlabel variant="on"><textarea pTextarea id="dutyPending" class="w-100" rows="2" maxlength="2000" [(ngModel)]="pending"></textarea><label for="dutyPending">Pending tasks (optional)</label></p-floatlabel>
+        </div>
+      }
+    </div>
+    <footer class="floor-duty-panel__footer">
+      @if (error) { <div class="alert alert-danger py-2 small w-100 mb-0" role="alert">{{ error }}</div> }
+      <div class="d-flex flex-wrap gap-2 justify-content-end w-100">
+        <button type="button" class="btn btn-light border h-44-btn px-4" (click)="cancel()">Cancel</button>
+        @if (m.kind === 'handover') {
+          <button type="button" class="btn btn-outline-danger h-44-btn px-4" (click)="confirm(true)" [disabled]="saving" title="End this nurse's duty without a successor">End duty</button>
+        }
+        <button type="button" class="btn btn-primary h-44-btn px-4 d-inline-flex align-items-center gap-2" (click)="confirm()" [disabled]="saving">
+          <i [class]="m.kind === 'start' ? 'pi pi-play' : 'pi pi-arrow-right-arrow-left'" aria-hidden="true"></i>
+          {{ m.kind === 'start' ? 'Start duty' : 'Hand over' }}
+        </button>
+      </div>
+    </footer>
+  </section>
+}

@@ -1,0 +1,141 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Nursing</h1>
+    <p class="subtitle text-muted mb-0">Your floor's patients, vitals and service requests for today.</p>
+  </div>
+  <button type="button" class="btn btn-secondary btn-action" (click)="workspace()">
+    <i class="pi pi-clipboard" aria-hidden="true"></i><span>Care workspace</span>
+  </button>
+</div>
+
+<ul class="nav nav-pills gap-2 mb-3" role="tablist">
+  <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'patients'" [attr.aria-selected]="tab() === 'patients'" (click)="setTab('patients')"><i class="pi pi-users me-1" aria-hidden="true"></i>Patients</button></li>
+  <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'floors'" [attr.aria-selected]="tab() === 'floors'" (click)="setTab('floors')"><i class="pi pi-building me-1" aria-hidden="true"></i>Floor assignments</button></li>
+</ul>
+
+@if (tab() === 'floors') {
+  <app-floor-duty />
+} @else {
+
+@if (board(); as b) {
+  @if (b.scope.restricted) {
+    <div class="alert alert-info py-2 small d-flex align-items-center gap-2 mb-3" role="status">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      @if (b.scope.floors.length) { <span>Showing patients on {{ b.scope.floors.join(', ') }} — the floor{{ b.scope.floors.length === 1 ? '' : 's' }} you are on duty.</span> }
+      @else { <span>You are not on duty on any floor, so no patients are assigned to you. Ask the floor in-charge to start your duty under Floor assignments.</span> }
+    </div>
+  }
+}
+
+<section class="patient-dash mb-4" aria-label="Nursing dashboard">
+  <hms-kpi-grid [items]="patientKpis()" label="Patients" />
+  <div class="mt-3"><hms-kpi-grid [items]="workKpis()" label="Work in progress" /></div>
+</section>
+
+@if (error()) { <hms-state-block class="d-block mb-4" kind="error" [message]="'Failed to load the nursing board: ' + error()" (retry)="refresh()" /> }
+
+@if (board()?.floors?.length) {
+<section class="nb-floors mb-4" aria-label="Floor-wise patient overview">
+  @for (f of board()!.floors; track f.id) {
+    <button type="button" class="nb-floor" [class.active]="floorId === f.id" (click)="pickFloor(f.id)" [attr.aria-pressed]="floorId === f.id">
+      <span class="nb-floor-head"><b>{{ f.name }}</b>@if (f.servesOutpatients) { <span class="nb-op">OP</span> }</span>
+      <span class="nb-floor-nurse" [class.none]="!f.nurseName"><i class="pi pi-user" aria-hidden="true"></i> {{ f.nurseName || 'No nurse on duty' }}</span>
+      <span class="nb-floor-stats">
+        <span><b>{{ f.ipPatients }}</b> IP</span><span><b>{{ f.opPatients }}</b> OP</span>
+        <span [class.warn]="f.pendingVitals > 0"><b>{{ f.pendingVitals }}</b> vitals due</span>
+      </span>
+    </button>
+  }
+</section>
+}
+
+<section class="card directory records-section shadow-sm mb-4">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-users" aria-hidden="true"></i>
+      Patients
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ total() | number }}</span>
+    </span>
+    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+  </div>
+
+  <hms-filter-bar [search]="search" placeholder="Search by patient, UHID, admission, token or nurse..." searchLabel="Search nursing patients" [hasFilters]="hasFilters"
+    [busy]="loading()" [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="refresh()" (exportCsv)="exportCsv()">
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="nbType" [options]="typeOptions" [(ngModel)]="type" (ngModelChange)="onFilter()" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by patient type"></p-select>
+        <label for="nbType">Patient type</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="nbFloor" [options]="floorOptions()" [(ngModel)]="floorId" (ngModelChange)="onFilter()" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by floor"></p-select>
+        <label for="nbFloor">Floor</label>
+      </p-floatlabel>
+    </div>
+    <div class="col-6 col-lg-2">
+      <p-floatlabel variant="on">
+        <p-select inputId="nbVitals" [options]="vitalsOptions" [(ngModel)]="vitals" (ngModelChange)="onFilter()" optionLabel="label" optionValue="value" styleClass="w-100 h-44-select" aria-label="Filter by vitals"></p-select>
+        <label for="nbVitals">Vitals</label>
+      </p-floatlabel>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()"
+      [pageSize]="pageSize" [pageSizeOptions]="pageSizeOptions" [loading]="loading()" noun="patients" label="Nursing patients table"
+      [emptyMessage]="hasFilters ? 'No patients match these filters. Change or reset the search.' : 'No patients to show yet. Admitted patients and today’s appointments appear here.'"
+      (page)="onPage($event)">
+      <ng-template hmsCell="patient" let-p let-i="index">
+        <div class="patient-cell">
+          <span class="patient-avatar" [class.lilac]="p.type === 'IP'"><i class="pi" [class]="p.type === 'IP' ? 'pi-home' : 'pi-user'" aria-hidden="true"></i></span>
+          <div>
+            <b>{{ p.patientName }}</b>
+            <small class="d-block text-muted">{{ p.uhid || '—' }}@if (p.age !== null) { · {{ p.age }}y }@if (p.gender) { · {{ p.gender }} }</small>
+          </div>
+        </div>
+      </ng-template>
+      <ng-template hmsCell="type" let-p>
+        <span class="nc-type" [class.ip]="p.type === 'IP'">{{ p.type }}</span>
+        <small class="d-block text-muted">{{ p.reference }}</small>
+      </ng-template>
+      <ng-template hmsCell="location" let-p>
+        <div>{{ p.floor || '—' }}</div>
+        <small class="text-muted">{{ p.location }}@if (p.doctorName) { · {{ p.doctorName }} }</small>
+      </ng-template>
+      <ng-template hmsCell="nurse" let-p>
+        @if (p.nurseName) { <div>{{ p.nurseName }}</div><small class="text-muted">{{ nurseNote(p) }}</small> } @else { <span class="text-muted">Not assigned</span> }
+      </ng-template>
+      <ng-template hmsCell="vitals" let-p>
+        <span class="nc-chip" [class.done]="p.vitalsStatus === 'Done'" [class.part]="p.vitalsStatus === 'Pending'">{{ p.vitalsStatus === 'Done' ? 'Done' : 'Pending' }}</span>
+        @if (p.lastVitalsAtUtc) { <small class="d-block text-muted">Last {{ p.lastVitalsAtUtc | date: 'dd MMM, HH:mm' }}</small> }
+      </ng-template>
+      <ng-template hmsCell="requests" let-p>
+        @if (p.openLab || p.openRadiology) {
+          @if (p.openLab) { <span class="nc-chip blue" title="Open laboratory requests"><i class="pi pi-filter" aria-hidden="true"></i> {{ p.openLab }} Lab</span> }
+          @if (p.openRadiology) { <span class="nc-chip purple" title="Open radiology requests"><i class="pi pi-image" aria-hidden="true"></i> {{ p.openRadiology }} Rad</span> }
+        } @else { <span class="text-muted">—</span> }
+      </ng-template>
+      <ng-template hmsCell="actions" let-p>
+        <div class="pt-btn-group">
+          @if (canWrite) {
+          <button type="button" class="pt-btn edit" title="Record vitals" [attr.aria-label]="'Record vitals for ' + p.patientName" (click)="open(p, 'vitals')">
+            <i class="pi pi-heart-fill" aria-hidden="true"></i><span class="pt-btn-text">Vitals</span>
+          </button>
+          <button type="button" class="pt-btn edit" title="Add services" [attr.aria-label]="'Add services for ' + p.patientName" (click)="open(p, 'services')">
+            <i class="pi pi-plus-circle" aria-hidden="true"></i><span class="pt-btn-text">Services</span>
+          </button>
+          }
+          <button type="button" class="pt-btn view" title="Activity" [attr.aria-label]="'Activity of ' + p.patientName" (click)="open(p, 'activity')">
+            <i class="pi pi-history" aria-hidden="true"></i><span class="pt-btn-text">Activity</span>
+          </button>
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+@if (target(); as t) {
+  <app-nursing-care-dialog [patient]="t.patient" [startTab]="t.tab" [nurses]="nurses()" [restricted]="restricted" [canWrite]="canWrite" (closed)="closeCare()" (changed)="refresh()" />
+}
+}

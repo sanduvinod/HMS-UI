@@ -1,0 +1,356 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">{{ mode === 'collect' ? 'Collect Payment' : mode === 'services' ? 'Add Services' : mode === 'discharge' ? 'Discharge Patient' : 'IP Bill' }}</h1>
+    <p class="subtitle text-muted mb-0">{{ mode === 'collect' ? 'Record a payment or advance against this stay.' : mode === 'services' ? 'Add day-to-day services, doctor visits and procedures to the running bill.' : mode === 'discharge' ? 'Review the bill and discharge the patient.' : 'Bed-days, services, doctor charges, payments and the full history of this stay.' }}</p>
+  </div>
+</div>
+
+@if (error()) {
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+  <div class="d-flex align-items-center gap-2">
+    <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+    <div><strong>The IP bill could not be loaded:</strong> {{ error() }}</div>
+  </div>
+  <button type="button" class="btn btn-action btn-back" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+</div>
+} @else {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (bill(); as p) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(p.patientName) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ p.patientName }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ p.number }}</span>
+        <span class="meta-chip"><i class="pi pi-id-card" aria-hidden="true"></i>{{ p.patientUhid }}</span>
+        <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>Admitted {{ when(p.admittedAt) }}</span>
+        <span class="meta-chip"><i class="pi pi-user" aria-hidden="true"></i>{{ p.doctor }}</span>
+        <span class="meta-chip"><i class="pi pi-home" aria-hidden="true"></i>Bed {{ p.bed }}</span>
+        <span class="meta-chip"><i class="pi pi-clock" aria-hidden="true"></i>Day {{ p.stayDays }} of stay</span>
+        <span class="status" [attr.data-status]="p.stay">{{ p.stay }}</span>
+        <span class="status" [attr.data-status]="p.status">{{ p.status }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box"><span class="stat-title">{{ L.total }}</span><strong>₹ {{ p.total | number:'1.2-2' }}</strong></div>
+    <div class="stat-box"><span class="stat-title">{{ L.due }}</span><strong>₹ {{ p.due | number:'1.2-2' }}</strong></div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1"><p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton><p-skeleton width="320px" height="1.1rem"></p-skeleton></div>
+  </div>
+  }
+</section>
+
+<div class="view-layout">
+  <div class="view-sections">
+    @if (bill(); as p) {
+
+    @if (canAdd()) {
+    <section class="card form-card shadow-sm p-4 mb-4 collect-card add-card">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">01</span>
+          <span class="section-icon purple"><i class="pi pi-plus-circle" aria-hidden="true"></i></span>
+          <div>
+            <h2 class="h5 mb-0">Add Services</h2>
+            <p class="text-muted small mb-0">Pick a service from the list or type one in. Choose a doctor to bill a specialist's visit or procedure: it then also shows on that doctor's page.</p>
+          </div>
+        </div>
+        <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+      </div>
+      <form [formGroup]="lineForm" (ngSubmit)="queueLine()" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="ipSvc" [options]="serviceOptions()" optionLabel="label" [ngModel]="pickedService" (ngModelChange)="pickService($event)" [ngModelOptions]="{standalone: true}"
+                [filter]="true" filterBy="label" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+              <label for="ipSvc">Service from the list (optional)</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="ipDoc" [options]="doctorOptions()" optionLabel="label" [ngModel]="pickedDoctor" (ngModelChange)="pickDoctor($event)" [ngModelOptions]="{standalone: true}"
+                [filter]="doctorOptions().length > 5" [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+              <label for="ipDoc">Doctor (for a visit or procedure)</label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-xl-5">
+            <p-floatlabel variant="on">
+              <input id="ipDesc" pInputText class="w-100" maxlength="200" formControlName="description" [class.ng-invalid]="submitted && lineForm.controls.description.invalid" [class.ng-dirty]="submitted" />
+              <label for="ipDesc">Description <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-6 col-xl-2">
+            <p-floatlabel variant="on">
+              <input id="ipPrice" pInputText class="w-100" type="number" min="0" step="0.01" formControlName="price" [class.ng-invalid]="submitted && lineForm.controls.price.invalid" [class.ng-dirty]="submitted" />
+              <label for="ipPrice">Rate (₹) <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-6 col-xl-2">
+            <p-floatlabel variant="on">
+              <input id="ipQty" pInputText class="w-100" type="number" min="1" max="99" step="1" formControlName="quantity" [class.ng-invalid]="submitted && lineForm.controls.quantity.invalid" [class.ng-dirty]="submitted" />
+              <label for="ipQty">Quantity <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+          <div class="col-12 col-xl-3">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="ipSvcDate" formControlName="date" dateFormat="yy-mm-dd" dataType="string"
+                [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100"></p-datepicker>
+              <label for="ipSvcDate">Service date <span class="text-danger">*</span></label>
+            </p-floatlabel>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-3">
+          @if (addError) { <span class="save-error me-auto" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ addError }}</span> }
+          <button type="submit" class="btn btn-action btn-cancel"><i class="pi pi-plus" aria-hidden="true"></i><span>Add To List</span></button>
+        </div>
+      </form>
+
+      @if (queued().length) {
+      <div class="table-scroll mt-3">
+        <table class="sheet-table">
+          <thead><tr><th>Service</th><th>Doctor</th><th class="num">Qty</th><th class="num">Amount</th><th></th></tr></thead>
+          <tbody>
+            @for (q of queued(); track q.id) {
+            <tr>
+              <td class="desc-cell">{{ q.name }}<small class="text-muted d-block">{{ dateText(q.date) }} · ₹ {{ q.price | number:'1.2-2' }} each</small></td>
+              <td>@if (q.doctorName) { <span class="doctor-tag">{{ q.doctorName }}</span> } @else { — }</td>
+              <td class="num">{{ q.quantity }}</td>
+              <td class="num">₹ {{ q.price * q.quantity | number:'1.2-2' }}</td>
+              <td class="num"><button type="button" class="btn btn-sm btn-light border text-danger" (click)="unqueue(q.id)" [attr.aria-label]="'Remove ' + q.name"><i class="pi pi-times"></i></button></td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-end mt-3 queue-save">
+        <button type="button" class="btn btn-action btn-save" (click)="addQueued()" [disabled]="saving()">
+          <i class="pi pi-check" aria-hidden="true"></i><span>Add {{ queued().length }} service{{ queued().length > 1 ? 's' : '' }} to bill</span>
+        </button>
+      </div>
+      }
+    </section>
+    }
+
+    @if (canCollect() && p.due > 0) {
+    <section class="card form-card shadow-sm p-4 mb-4 collect-card">
+      <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+          <span class="step-badge">02</span>
+          <span class="section-icon"><i class="pi pi-indian-rupee" aria-hidden="true"></i></span>
+          <div>
+            <h2 class="h5 mb-0">Collect Payment</h2>
+            <p class="text-muted small mb-0">Outstanding: ₹ {{ p.due | number:'1.2-2' }}. Enter only the transaction reference, never card or bank numbers.</p>
+          </div>
+        </div>
+        <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+      </div>
+      <form [formGroup]="payForm" (ngSubmit)="collect()" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="ipPayDate" formControlName="date" dateFormat="yy-mm-dd" dataType="string"
+                [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100" [class.ng-invalid]="err('date')" [class.ng-dirty]="paySubmitted"></p-datepicker>
+              <label for="ipPayDate">Payment Date <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('date'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <input id="ipPayAmount" pInputText class="w-100" type="number" min="0.01" step="0.01" [max]="p.due" formControlName="amount" [class.ng-invalid]="err('amount')" [class.ng-dirty]="paySubmitted" />
+              <label for="ipPayAmount">Payment Amount (₹) <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('amount'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <p-select inputId="ipPayMode" formControlName="mode" [options]="modes" appendTo="body" styleClass="w-100 h-44-select" [class.ng-invalid]="err('mode')" [class.ng-dirty]="paySubmitted"></p-select>
+              <label for="ipPayMode">Payment Mode <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (err('mode'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <p-floatlabel variant="on">
+              <input id="ipPayRef" pInputText class="w-100" maxlength="100" formControlName="reference" [class.ng-invalid]="err('reference')" [class.ng-dirty]="paySubmitted" />
+              <label for="ipPayRef">Transaction Reference @if (payForm.controls.mode.value !== 'Cash') { <span class="text-danger">*</span> }</label>
+            </p-floatlabel>
+            @if (err('reference'); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+          </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-3">
+          @if (paySubmitted && hasPayErrors) { <span class="save-error me-auto" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>Please fill all the mandatory fields marked with *.</span> }
+          <button type="button" class="btn btn-action btn-cancel" (click)="collectAll()" [disabled]="saving()"><i class="pi pi-wallet" aria-hidden="true"></i><span>Pay Full ₹ {{ p.due | number:'1.2-2' }}</span></button>
+          <button type="submit" class="btn btn-action btn-save" [disabled]="saving()">
+            @if (saving()) { <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner><span>Saving...</span> }
+            @else { <i class="pi pi-check" aria-hidden="true"></i><span>Record Payment</span> }
+          </button>
+        </div>
+      </form>
+    </section>
+    }
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+          <span class="section-icon blue"><i class="pi pi-home" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Beds &amp; Stay <span class="badge bg-light text-primary border ms-1">{{ p.stayDays }} day{{ p.stayDays === 1 ? '' : 's' }}</span></h2>
+        </div>
+        @if (canChangeBed) { <button type="button" class="btn btn-sm btn-outline-primary" (click)="openChangeBed()"><i class="pi pi-arrow-right-arrow-left me-1" aria-hidden="true"></i>Change bed</button> }
+      </div>
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Bed</th><th>From</th><th>To</th><th class="num">Days</th><th class="num">Rate / day</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            @for (s of p.bedStays; track s.fromUtc) {
+            <tr>
+              <td class="desc-cell">{{ s.bedNumber }}<small class="text-muted d-block">{{ s.roomLabel || s.wardName }}</small></td>
+              <td>{{ when(s.fromUtc) }}</td>
+              <td>{{ s.toUtc ? when(s.toUtc) : 'Current bed' }}</td>
+              <td class="num">{{ s.days }}</td>
+              <td class="num">₹ {{ s.dailyRate | number:'1.2-2' }}</td>
+              <td class="num">₹ {{ s.days * s.dailyRate | number:'1.2-2' }}</td>
+            </tr>
+            } @empty { <tr><td colspan="6" class="text-center text-muted p-3">No bed stays recorded.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      <p class="text-muted small mt-2 mb-0">Room is charged per calendar day, from the day of admission; the discharge day is not charged. Each day is billed at the rate of the bed the patient is in at the end of that day.</p>
+    </section>
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">03</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon blue"><i class="pi pi-receipt" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Bill Items <span class="badge bg-light text-primary border ms-1">{{ p.charges.length }}</span></h2>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Date</th><th>Service</th><th>Doctor</th><th class="num">Rate</th><th class="num">Qty</th><th class="num">Amount</th>@if (canAdd()) { <th></th> }</tr></thead>
+          <tbody>
+            @for (g of sections(); track g.key) {
+            <tr class="group-row"><td [attr.colspan]="canAdd() ? 7 : 6"><i class="pi" [class]="g.icon" aria-hidden="true"></i> {{ g.title }} <span class="group-total">₹ {{ g.total | number:'1.2-2' }}</span></td></tr>
+            @for (c of g.rows; track c.id) {
+            <tr>
+              <td>{{ dateText(c.date) }}</td>
+              <td class="desc-cell">{{ c.description }}<small class="text-muted d-block">{{ c.category }}</small>@for (o of ordersFor(c); track o.orderNumber) { <small class="dx-chip">{{ o.orderNumber }} · {{ o.label }}</small> }</td>
+              <td>@if (c.doctorName) { <span class="doctor-tag"><i class="pi pi-user" aria-hidden="true"></i>{{ c.doctorName }}</span> } @else { — }</td>
+              <td class="num">₹ {{ c.unitPrice | number:'1.2-2' }}</td>
+              <td class="num">
+                @if (canAdd()) { <input pInputText class="qty-input p-inputtext-sm" type="number" min="1" max="99" step="1" [ngModel]="c.quantity" (change)="changeQuantity(c, +$any($event.target).value)" [attr.aria-label]="'Quantity of ' + c.description" /> }
+                @else { {{ c.quantity }} }
+              </td>
+              <td class="num">₹ {{ c.total | number:'1.2-2' }}</td>
+              @if (canAdd()) { <td class="num">@if (!c.isAuto) {<button type="button" class="btn btn-sm btn-light border text-danger" (click)="removeCharge(c)" [attr.aria-label]="'Remove ' + c.description"><i class="pi pi-times"></i></button>}</td> }
+            </tr>
+            }
+            }
+            @if (!p.charges.length) {
+            <tr><td [attr.colspan]="canAdd() ? 7 : 6" class="text-center text-muted p-3">No charges on this bill.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (doctorTotals().length) {
+      <div class="doctor-totals">
+        @for (d of doctorTotals(); track d.name) { <span class="doctor-tag"><i class="pi pi-user" aria-hidden="true"></i>{{ d.name }} · ₹ {{ d.total | number:'1.2-2' }}</span> }
+      </div>
+      }
+      <div class="totals">
+        <div><span>Subtotal</span><b>₹ {{ p.gross | number:'1.2-2' }}</b></div>
+        <div><span>Membership discount</span><b>− ₹ {{ p.discount | number:'1.2-2' }}</b></div>
+        <div class="grand"><span>Net charges</span><span>₹ {{ p.total | number:'1.2-2' }}</span></div>
+        <div><span>Paid</span><b>₹ {{ p.paid | number:'1.2-2' }}</b></div>
+        <div class="due-row"><span>Outstanding</span><span>₹ {{ p.due | number:'1.2-2' }}</span></div>
+        @if (p.refund > 0) { <div class="text-muted small"><span>Refund pending</span><span>₹ {{ p.refund | number:'1.2-2' }}</span></div> }
+      </div>
+    </section>
+
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">04</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon teal"><i class="pi pi-wallet" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Payments Received <span class="badge bg-light text-primary border ms-1">{{ p.payments.length }}</span></h2>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="sheet-table">
+          <thead><tr><th>Receipt</th><th>Payment Date</th><th class="num">Amount</th><th>Mode</th><th>Reference</th></tr></thead>
+          <tbody>
+            @for (r of p.payments; track r.id) {
+            <tr><td>{{ r.receiptNumber }}</td><td>{{ when(r.date) }}</td><td class="num">₹ {{ r.amount | number:'1.2-2' }}</td><td>{{ r.mode }}</td><td>{{ r.reference || '—' }}</td></tr>
+            } @empty {
+            <tr><td colspan="5" class="text-center text-muted p-3">No payments recorded yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (canDischarge()) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">05</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="section-icon amber"><i class="pi pi-sign-out" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">Discharge</h2>
+        </div>
+      </div>
+      <p class="small text-muted">Clear the outstanding balance first. Any extra advance stays as refund pending. The bed then needs cleaning and the bill is closed.</p>
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <p-checkbox inputId="ipConfirm" [binary]="true" [(ngModel)]="confirmDischarge" [ngModelOptions]="{standalone: true}" />
+        <label for="ipConfirm" class="small mb-0" style="cursor:pointer;">I have reviewed the bill and the balance.</label>
+      </div>
+      <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-action btn-save" (click)="discharge()" [disabled]="saving() || !confirmDischarge || p.due > 0">
+          <i class="pi pi-sign-out" aria-hidden="true"></i><span>Discharge Patient</span>
+        </button>
+      </div>
+    </section>
+    }
+    } @else {
+    <section class="card form-card shadow-sm p-4 mb-4"><p-skeleton width="100%" height="8rem"></p-skeleton></section>
+    }
+  </div>
+
+  <aside class="view-side">
+    <section class="card shadow-sm p-4 history-card">
+      <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">History</h2>
+      </div>
+      @if (bill()) {
+        @for (e of timeline(); track $index) { <span class="timeline-line">{{ e }}</span> } @empty { <p class="small text-muted mb-0">No history yet.</p> }
+      } @else {
+        @for (r of skeletonRows; track r) { <p-skeleton width="100%" height="2.4rem" styleClass="mb-2"></p-skeleton> }
+      }
+    </section>
+  </aside>
+</div>
+}
+
+<div class="save-bar save-bar--plain">
+  <div class="save-actions ms-auto">
+    <button type="button" class="btn btn-action btn-back" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+  </div>
+</div>
+
+<p-dialog [visible]="bedDialog()" (visibleChange)="!$event && bedDialog.set(false)" [modal]="true" [draggable]="false" header="Change Bed" [style]="{ width: '32rem', maxWidth: '94vw' }">
+  <p class="text-muted small mb-3">The patient moves to the bed you choose and the old bed goes to cleaning. From today the new bed's daily rate applies; days already billed stay as they were.</p>
+  <p-floatlabel variant="on" class="d-block mb-3">
+    <p-select inputId="cbBed" [options]="bedOptions()" [ngModel]="bedTarget()" (ngModelChange)="bedTarget.set($event ?? '')" optionLabel="label" optionValue="value" [filter]="true" appendTo="body" styleClass="w-100 h-44-select" placeholder="Select a bed"></p-select>
+    <label for="cbBed">Available bed <span class="text-danger">*</span></label>
+  </p-floatlabel>
+  <p-floatlabel variant="on"><input pInputText id="cbReason" class="w-100 h-44" maxlength="200" autocomplete="off" [ngModel]="bedReason()" (ngModelChange)="bedReason.set($event)"><label for="cbReason">Reason (optional)</label></p-floatlabel>
+  @if (bedError()) { <small class="text-danger d-block mt-2">{{ bedError() }}</small> }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="bedDialog.set(false)"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmChangeBed()" [disabled]="bedBusy()"><i class="pi pi-check" aria-hidden="true"></i><span>Move patient</span></button>
+  </ng-template>
+</p-dialog>

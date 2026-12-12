@@ -1,0 +1,39 @@
+<hms-page-header title="Hospital Configuration &amp; Settings" subtitle="Manage the hospital's details, roles and departments, discount authorities, services and categories." icon="pi-cog" />
+
+<ul class="nav nav-pills mb-4 gap-2" role="tablist">
+  <li class="nav-item">
+    <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'hospital'" [attr.aria-selected]="tab() === 'hospital'" (click)="setTab('hospital')">
+      <i class="pi pi-building me-1" aria-hidden="true"></i> Hospital Details
+    </button>
+  </li>
+  <li class="nav-item">
+    <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'access'" [attr.aria-selected]="tab() === 'access'" (click)="setTab('access')">
+      <i class="pi pi-lock me-1" aria-hidden="true"></i> Roles &amp; Access
+    </button>
+  </li>
+  <li class="nav-item">
+    <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'authorities'" [attr.aria-selected]="tab() === 'authorities'" (click)="setTab('authorities')">
+      <i class="pi pi-verified me-1" aria-hidden="true"></i> Discount Authorities
+    </button>
+  </li>
+  <li class="nav-item">
+    <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'services'" [attr.aria-selected]="tab() === 'services'" (click)="setTab('services')">
+      <i class="pi pi-list me-1" aria-hidden="true"></i> Services &amp; Categories
+    </button>
+  </li>
+  <li class="nav-item">
+    <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'values'" [attr.aria-selected]="tab() === 'values'" (click)="setTab('values')">
+      <i class="pi pi-sliders-h me-1" aria-hidden="true"></i> Reference Values
+    </button>
+  </li>
+</ul>
+
+@switch (tab()) {
+  @case ('hospital') { <app-hospital-details /> }
+  @case ('access') { <app-access /> }
+  @case ('authorities') { <app-discount-authorities /> }
+  @case ('services') { <app-service-catalogue /> }
+  @case ('values') { <app-reference-values scope="hospital" /> }
+}
+
+<app-settings-history />

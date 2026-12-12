@@ -1,0 +1,26 @@
+
+.status.status-pill {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2); white-space: nowrap;
+}
+.status-pill[data-status='Active'], .status-pill.active {
+  background: var(--success-soft, #e8f6ee); border-color: var(--success-border, #b9e4c9); color: var(--success);
+}
+.status-pill[data-status='Inactive'], .status-pill[data-status='Unpaid'], .status-pill.inactive {
+  background: var(--kpi-rose-soft); border-color: var(--danger-border, #f5b5b5); color: var(--kpi-rose);
+}
+
+.fees { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cert-list { display: grid; gap: 10px; }
+
+@media (max-width: 1599.98px) {
+  .table-fit .patient-table.p-datatable .p-datatable-thead > tr > th, .table-fit .patient-table.p-datatable .p-datatable-tbody > tr > td { padding-left: 8px !important; padding-right: 8px !important; }
+  .table-fit .patient-table .col-actions { width: 1% !important; white-space: nowrap; }
+  .table-fit .patient-table .patient-avatar, .table-fit .patient-table .pt-btn-text { display: none; }
+}
+
+hms-data-table .font-monospace, .patient-table .font-monospace {
+  font-family: var(--font) !important;
+  font-variant-numeric: tabular-nums;
+}

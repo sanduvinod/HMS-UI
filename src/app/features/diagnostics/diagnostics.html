@@ -1,0 +1,181 @@
+@if (error()) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-center mb-3" role="alert">
+    <span>Failed to load the {{ title.toLowerCase() }} worklist: {{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Retry</button>
+  </div>
+}
+
+<section class="dx-tiles" aria-label="Summary">
+  <div class="dx-tile"><span>Awaiting payment</span><b>{{ counts()['AwaitingPayment'] ?? 0 }}</b></div>
+  <div class="dx-tile"><span>Awaiting {{ department === 'Radiology' ? 'check-in' : 'sample' }}</span><b>{{ counts()['Ordered'] ?? 0 }}</b></div>
+  <div class="dx-tile"><span>{{ department === 'Radiology' ? 'Case registered' : 'Sample collected' }}</span><b>{{ counts()['Collected'] ?? 0 }}</b></div>
+  <div class="dx-tile"><span>External result pending</span><b>{{ awaited() }}</b></div>
+  <div class="dx-tile"><span>Urgent open</span><b [class.text-danger]="urgent() > 0">{{ urgent() }}</b></div>
+  <div class="dx-tile"><span>Completed today</span><b>{{ completedToday() }}</b></div>
+</section>
+
+<section class="card directory records-section shadow-sm mb-4" [attr.aria-label]="title + ' worklist'">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title"><i class="pi" [class.pi-filter]="department === 'Laboratory'" [class.pi-image]="department === 'Radiology'" aria-hidden="true"></i> {{ title }} Worklist</span>
+    <span class="text-muted small">Orders come from OP and IP billing. Nothing is created here.</span>
+  </div>
+
+  <ul class="nav nav-pills gap-2 mb-3" role="tablist">
+    <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'worklist'" [attr.aria-selected]="tab() === 'worklist'" (click)="setTab('worklist')">Worklist</button></li>
+    <li class="nav-item">
+      <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'external'" [attr.aria-selected]="tab() === 'external'" (click)="setTab('external')">
+        {{ extName }} @if (awaited() + received() > 0) { <span class="badge bg-warning text-dark ms-1">{{ awaited() + received() }}</span> }
+      </button>
+    </li>
+  </ul>
+
+  <hms-filter-bar [search]="search()" placeholder="Search by patient, UHID, order, test or number..." searchLabel="Search orders" [hasFilters]="!!search() || !!status() || !!extFilter()" [busy]="loading()"
+    [actions]="['reset', 'refresh']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="load()">
+    <div class="col-6 col-lg-3">
+      @if (tab() === 'worklist') {
+        <p-select [options]="statusOptions" [ngModel]="status()" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
+      } @else {
+        <p-select [options]="extOptions" [ngModel]="extFilter()" (ngModelChange)="onExt($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by progress"></p-select>
+      }
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
+    <hms-data-table class="patient-table" [columns]="columns()" [rows]="items()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()" [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 20, 50]" [loading]="loading()" noun="orders" [label]="title + ' orders table'"
+      [emptyMessage]="search() || status() || extFilter() ? 'No orders match the search or filter.' : (tab() === 'external' ? 'Nothing has been sent to another ' + (department === 'Radiology' ? 'centre' : 'laboratory') + '.' : 'No ' + title.toLowerCase() + ' orders yet. They appear here when the front desk bills a ' + title.toLowerCase() + ' service.')"
+      (page)="onPage($event)">
+      <ng-template hmsCell="order" let-o>
+        <b>{{ o.orderNumber }}</b>
+        <small class="text-muted d-block">{{ o.source }}</small>
+        @if (o.priority === 'Urgent') { <span class="dx-urgent">Urgent</span> }
+      </ng-template>
+      <ng-template hmsCell="patient" let-o>{{ o.patientName }}<small class="text-muted d-block">{{ o.uhid }}</small></ng-template>
+      <ng-template hmsCell="test" let-o>{{ o.testName }}@if (o.paymentPending) { <small class="dx-due d-block">Payment pending</small> }</ng-template>
+      <ng-template hmsCell="box" let-o>{{ o.boxNumber || '—' }}</ng-template>
+      <ng-template hmsCell="external" let-o>
+        {{ o.externalLabName }}
+        <small class="text-muted d-block">Sent {{ o.externalSentAtUtc | date: 'dd MMM, HH:mm' }}@if (o.externalExpectedOn) { · expected {{ o.externalExpectedOn | date: 'dd MMM' }} }</small>
+      </ng-template>
+      <ng-template hmsCell="status" let-o><span class="dx-status" [attr.data-status]="statusClass(o)">{{ label(o) }}</span></ng-template>
+      <ng-template hmsCell="actions" let-o>
+        <div class="pt-btn-group">
+          @if (roleOk() && o.status === 'Ordered') {
+            <button type="button" class="pt-btn edit" title="Collect the sample" (click)="openDialog('collect', o)"><i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Register case' : 'Collect sample' }}</span></button>
+          }
+          @if (o.status === 'Collected') {
+            <button type="button" class="pt-btn invoice" title="Enter the values" (click)="view(o)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Write report' : 'Enter values' }}</span></button>
+            @if (roleOk()) { <button type="button" class="pt-btn view" title="Send to another laboratory or hospital" (click)="openDialog('external', o)"><i class="pi pi-send" aria-hidden="true"></i><span class="pt-btn-text">Assign to {{ extName }}</span></button> }
+          }
+          @if (o.status === 'ExternalSent') {
+            @if (roleOk() && !o.externalReceivedAtUtc) { <button type="button" class="pt-btn edit" (click)="externalReceived(o)"><i class="pi pi-inbox" aria-hidden="true"></i><span class="pt-btn-text">Result received</span></button> }
+            @if (o.externalReceivedAtUtc) { <button type="button" class="pt-btn invoice" (click)="view(o)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Enter values</span></button> }
+            @if (roleOk()) { <button type="button" class="pt-btn view" title="Bring the test back in-house" (click)="recall(o)"><i class="pi pi-undo" aria-hidden="true"></i><span class="pt-btn-text">Bring back</span></button> }
+          }
+          @if (o.status === 'Completed') {
+            <button type="button" class="pt-btn invoice" title="Generate the report" (click)="generateReport(o)"><i class="pi pi-print" aria-hidden="true"></i><span class="pt-btn-text">Generate Report</span></button>
+            <button type="button" class="pt-btn view" title="View the report values" (click)="view(o)"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+          }
+          @if (roleOk() && (o.status === 'Ordered' || o.status === 'Collected' || o.status === 'ExternalSent')) {
+            <button type="button" class="pt-btn cancel" title="Cancel this order" (click)="openDialog('cancel', o)"><i class="pi pi-times" aria-hidden="true"></i><span class="pt-btn-text">Cancel</span></button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!dialog()" (visibleChange)="!$event && closeDialog()" [modal]="true" [draggable]="false"
+  [header]="dialog()?.kind === 'collect' ? (department === 'Radiology' ? 'Register Case' : 'Collect Sample') : dialog()?.kind === 'external' ? 'Assign to ' + extName : 'Cancel Order'"
+  [style]="{ width: '34rem', maxWidth: '96vw' }">
+  @if (dialog(); as d) {
+    <p class="text-muted small mb-3"><b>{{ d.order.orderNumber }}</b> · {{ d.order.testName }} for {{ d.order.patientName }} ({{ d.order.uhid }})</p>
+    @switch (d.kind) {
+      @case ('collect') {
+        <p-floatlabel variant="on"><input id="dxBox" pInputText class="w-100" [(ngModel)]="boxNumber" maxlength="60" autocomplete="off" [class.ng-invalid]="!!dlgError()" [class.ng-dirty]="!!dlgError()"><label for="dxBox">{{ unitWord }} <span class="text-danger">*</span></label></p-floatlabel>
+        <small class="text-muted d-block mt-2">Write the same number on the {{ department === 'Radiology' ? 'film or case file' : 'sample box' }}. It keeps this patient's {{ department === 'Radiology' ? 'study' : 'sample' }} from being mixed with another's.</small>
+      }
+      @case ('external') {
+        <div class="row g-3">
+          <div class="col-12"><p-floatlabel variant="on"><input id="dxLab" pInputText class="w-100" [(ngModel)]="extLab" maxlength="200"><label for="dxLab">{{ department === 'Radiology' ? 'External centre' : 'External laboratory' }} or hospital <span class="text-danger">*</span></label></p-floatlabel></div>
+          <div class="col-12 col-md-6"><label class="dx-lbl" for="dxExp">Result expected on</label><input id="dxExp" type="date" class="form-control" [(ngModel)]="extExpected"></div>
+          <div class="col-12"><p-floatlabel variant="on"><textarea pTextarea id="dxNote" rows="2" class="w-100" [(ngModel)]="extNote" maxlength="500"></textarea><label for="dxNote">Note (optional)</label></p-floatlabel></div>
+        </div>
+        <small class="text-muted d-block mt-2">The order cannot be completed until you record the result and enter its values here, so the report uses this hospital's format.</small>
+      }
+      @default {
+        <p-floatlabel variant="on"><textarea pTextarea id="dxReason" rows="3" class="w-100" [(ngModel)]="reason" maxlength="300"></textarea><label for="dxReason">Reason <span class="text-danger">*</span></label></p-floatlabel>
+      }
+    }
+    @if (dlgError()) { <small class="field-error text-danger d-block mt-2">{{ dlgError() }}</small> }
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeDialog()"><i class="pi pi-times" aria-hidden="true"></i><span>Close</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="confirmDialog()" [disabled]="busy()"><i class="pi pi-check" aria-hidden="true"></i><span>{{ dialog()?.kind === 'collect' ? 'Confirm' : dialog()?.kind === 'external' ? 'Assign' : 'Cancel order' }}</span></button>
+  </ng-template>
+</p-dialog>
+
+<p-dialog [visible]="!!open()" (visibleChange)="!$event && closeEntry()" [modal]="true" [draggable]="false" [header]="(open()?.testName ?? '') + ' · ' + (open()?.orderNumber ?? '')" [style]="{ width: '60rem', maxWidth: '97vw' }">
+  @if (open(); as o) {
+    <div class="dx-head">
+      <span><b>{{ o.patientName }}</b> · {{ o.ageText || (o.ageYears != null ? o.ageYears + 'Y' : '') }} / {{ o.gender }} · {{ o.uhid }}</span>
+      <span class="text-muted">{{ unitWord }}: <b>{{ o.boxNumber }}</b>@if (o.externalLabName) { · External: {{ o.externalLabName }} }</span>
+      <span class="dx-status" [attr.data-status]="statusClass(o)">{{ label(o) }}</span>
+    </div>
+
+    @if (department === 'Laboratory') {
+      <div class="dx-grid dx-grid-head"><span>Test</span><span>Result</span><span>Unit</span><span>Bio. ref. interval</span><span>Flag</span></div>
+      @for (l of rows(); track $index; let i = $index) {
+        @if (groupStart(i); as g) { <div class="dx-group">{{ g }}</div> }
+        <div class="dx-grid">
+          @if (o.freeForm && editable) {
+            <input pInputText [(ngModel)]="l.name" placeholder="Test / parameter" aria-label="Parameter name" maxlength="120">
+            <input pInputText [ngModel]="l.value" (ngModelChange)="setValue(l, $event)" aria-label="Result" maxlength="80">
+            <input pInputText [(ngModel)]="l.unit" aria-label="Unit" maxlength="30">
+            <span class="dx-rowend"><input pInputText [(ngModel)]="l.range" aria-label="Reference interval" maxlength="60"><button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove row" (click)="removeRow(i)"><i class="pi pi-trash"></i></button></span>
+            <span></span>
+          } @else {
+            <span class="dx-name">{{ l.name }}</span>
+            @if (editable) {
+              @if (l.options?.length) {
+                <p-select [options]="optionsFor(l)" [ngModel]="l.value || null" (ngModelChange)="setValue(l, $event ?? '')" appendTo="body" styleClass="w-100" [showClear]="!!l.value" [attr.aria-label]="'Result for ' + l.name" placeholder="Select"></p-select>
+              } @else {
+                <input pInputText [ngModel]="l.value" (ngModelChange)="setValue(l, $event)" [attr.aria-label]="'Result for ' + l.name" maxlength="80" autocomplete="off">
+              }
+            } @else { <span>{{ l.value }}</span> }
+            <span>{{ l.unit }}</span>
+            <span>{{ l.range }}</span>
+            <span class="dx-flag" [attr.data-flag]="o.status === 'Completed' ? l.flag : flag(l)">{{ flagText(o.status === 'Completed' ? l.flag : flag(l)) }}</span>
+          }
+        </div>
+      }
+      @if (o.freeForm && editable) {
+        <button type="button" class="btn btn-sm btn-outline-primary mt-2" (click)="addRow()"><i class="pi pi-plus me-1" aria-hidden="true"></i>Add a row</button>
+        <p class="text-muted small mt-2 mb-0">This service is not in the reference values, so type each test name, unit and reference interval. To have them filled in automatically, add the test under Admin Settings → Reference Values.</p>
+      }
+    } @else {
+      <div class="row g-3 mt-1">
+        <div class="col-12"><p-floatlabel variant="on"><textarea pTextarea id="dxFind" rows="6" class="w-100" [(ngModel)]="findings" [readOnly]="!editable" maxlength="4000"></textarea><label for="dxFind">Findings</label></p-floatlabel></div>
+        <div class="col-12"><p-floatlabel variant="on"><textarea pTextarea id="dxImp" rows="3" class="w-100" [(ngModel)]="impression" [readOnly]="!editable" maxlength="2000"></textarea><label for="dxImp">Impression</label></p-floatlabel></div>
+      </div>
+    }
+
+    @if (editable || o.status === 'Completed') {
+      <div class="row g-3 mt-2">
+        <div class="col-12 col-md-6"><p-floatlabel variant="on"><input id="dxVer" pInputText class="w-100" [(ngModel)]="verifiedBy" [readOnly]="!editable" maxlength="150"><label for="dxVer">Verified by ({{ department === 'Radiology' ? 'radiologist' : 'pathologist' }}) @if (editable) { <span class="text-danger">*</span> }</label></p-floatlabel></div>
+        <div class="col-12 col-md-6"><p-floatlabel variant="on"><input id="dxVerT" pInputText class="w-100" [(ngModel)]="verifiedByTitle" [readOnly]="!editable" maxlength="100"><label for="dxVerT">Designation</label></p-floatlabel></div>
+      </div>
+    }
+    @if (entryError()) { <small class="field-error text-danger d-block mt-2">{{ entryError() }}</small> }
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="closeEntry()"><i class="pi pi-times" aria-hidden="true"></i><span>Close</span></button>
+    @if (editable) {
+      <button type="button" class="btn btn-action btn-cancel" (click)="saveDraft()" [disabled]="busy()"><i class="pi pi-save" aria-hidden="true"></i><span>Save</span></button>
+      <button type="button" class="btn btn-action btn-save" (click)="submit()" [disabled]="busy()"><i class="pi pi-check" aria-hidden="true"></i><span>Submit</span></button>
+    }
+    @if (open()?.status === 'Completed') {
+      <button type="button" class="btn btn-action btn-save" (click)="generateReport(open()!)"><i class="pi pi-print" aria-hidden="true"></i><span>Generate Report</span></button>
+    }
+  </ng-template>
+</p-dialog>

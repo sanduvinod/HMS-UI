@@ -1,0 +1,53 @@
+
+.date-picker-menu {
+  background: var(--surface);
+  border-color: var(--border);
+  min-width: 240px;
+}
+
+.charts-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 992px) {
+  .charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.legend-bullet {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-bullet.green-bullet {
+  background-color: var(--success);
+}
+
+.legend-bullet.yellow-bullet {
+  background-color: var(--warning);
+}
+
+.legend-bullet.red-bullet {
+  background-color: var(--danger);
+}
+
+.sa-donut-track {
+  stroke: var(--chart-track);
+}
+
+.sa-donut-active {
+  stroke: var(--chart-3);
+}
+
+.sa-donut-expiring {
+  stroke: var(--chart-4);
+}
+
+.sa-donut-expired {
+  stroke: var(--chart-6);
+}

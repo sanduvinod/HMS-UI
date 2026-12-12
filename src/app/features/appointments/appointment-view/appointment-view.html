@@ -1,0 +1,127 @@
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Appointment Details</h1>
+    <p class="subtitle text-muted mb-0">Complete visit record and its history.</p>
+  </div>
+</div>
+
+@if (error()) {
+<div class="alert alert-danger d-flex align-items-center justify-content-between" role="alert">
+  <div class="d-flex align-items-center gap-2">
+    <i class="pi pi-exclamation-triangle fs-4" aria-hidden="true"></i>
+    <div><strong>Appointment could not be loaded:</strong> {{ error() }}</div>
+  </div>
+  <button type="button" class="btn btn-action btn-back" (click)="back()">
+    <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span>
+  </button>
+</div>
+} @else {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (appointment(); as a) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(a.patientName) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ a.patientName }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ a.token }}</span>
+        <span class="status status-pill" [attr.data-status]="a.status">{{ a.status }}</span>
+        <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>{{ dateText(a.date) }} · {{ a.time }}</span>
+        <span class="meta-chip"><i class="pi pi-user" aria-hidden="true"></i>{{ a.doctorName }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box">
+      <span class="stat-title">{{ L.fee }}</span>
+      <strong>₹ {{ a.fee.toLocaleString('en-IN') }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-title">History</span>
+      <strong>{{ a.history.length }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+
+<div class="view-layout">
+  <div class="view-sections">
+    @for (section of sections(); track section.title; let i = $index) {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <div class="section-heading d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
+        <span class="step-badge">0{{ i + 1 }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span [class]="'section-icon ' + section.tone"><i class="pi {{ section.icon }}" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">{{ section.title }}</h2>
+        </div>
+      </div>
+      <dl class="field-grid">
+        @for (row of section.rows; track row.label) {
+        <div class="field">
+          <dt>{{ row.label }}</dt>
+          <dd [class.mono]="row.mono">{{ row.value }}</dd>
+        </div>
+        }
+      </dl>
+    </section>
+    } @empty {
+    <section class="card form-card shadow-sm p-4 mb-4">
+      <p-skeleton width="100%" height="6rem"></p-skeleton>
+    </section>
+    }
+  </div>
+
+  <aside class="view-side">
+    <section class="card shadow-sm p-4 history-card">
+      <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0">History</h2>
+      </div>
+      @if (appointment(); as a) {
+      <ol class="timeline">
+        @for (h of a.history; track $index) {
+        <li class="timeline-item" [class.created]="h.action === 'Booked'">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <b>{{ h.action }}</b>
+              <span class="timeline-when">{{ h.when }}</span>
+            </div>
+            @if (h.details) { <div class="timeline-by">{{ h.details }}</div> }
+          </div>
+        </li>
+        } @empty {
+        <li class="timeline-empty">No history recorded yet.</li>
+        }
+      </ol>
+      } @else {
+      <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="100%" height="3.2rem"></p-skeleton>
+      }
+    </section>
+  </aside>
+</div>
+}
+
+<div class="save-bar save-bar--plain">
+  <div class="save-actions ms-auto">
+    <button type="button" class="btn btn-action btn-back" (click)="back()">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>Back</span>
+    </button>
+    @if (canReschedule) {
+    <button type="button" class="btn btn-action btn-save" (click)="reschedule()">
+      <i class="pi pi-calendar" aria-hidden="true"></i>
+      <span>Reschedule</span>
+    </button>
+    }
+  </div>
+</div>

@@ -1,0 +1,23 @@
+
+.status[data-status="Upcoming"] { background: color-mix(in srgb, var(--kpi-blue, #2563eb) 12%, var(--surface)); color: var(--kpi-blue, #1d4ed8); }
+.status[data-status="Inactive"] { background: color-mix(in srgb, var(--muted, #64748b) 14%, var(--surface)); color: var(--muted, #475569); }
+
+.plan-services { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mem-tabs .nav-link { display: inline-flex; align-items: center; min-height: 40px; }
+.mem-tab-count {
+  margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+@media (max-width: 991.98px) {
+  .patient-table .patient-avatar { display: none; }
+}
+@media (max-width: 767.98px) {
+  .mem-tabs { flex-wrap: wrap; }
+  .mem-tabs .nav-link { white-space: nowrap; }
+}
+
+.mem-tabs .nav-link:hover:not(.active), .mem-tabs .nav-link:focus-visible:not(.active) {
+  background: var(--nav-active-bg); color: var(--nav-active); border-color: var(--nav-active-bg);
+}

@@ -1,0 +1,6 @@
+
+.form-card { max-width: 960px; margin: 0 auto 24px; padding: 26px; }
+.ip-rule { margin: 0 0 20px; padding: 12px 14px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--muted); font-size: 13px; }
+@media (max-width: 639.98px) {
+  .form-card { padding: 18px 16px; }
+  }

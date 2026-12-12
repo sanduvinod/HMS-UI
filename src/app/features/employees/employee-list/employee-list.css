@@ -1,0 +1,9 @@
+
+.pt-btn.deact { color: #b42318; border-color: #f5b5b5; }
+.pt-btn.react { color: #067647; border-color: #b9e4c9; }
+.pt-btn.cert { color: #475467; }
+
+@media (min-width: 992px) {
+  .cell-sub { display: block; }
+  .cell-sub .sep { display: none; }
+}

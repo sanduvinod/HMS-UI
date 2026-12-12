@@ -1,0 +1,162 @@
+<hms-page-header title="Creations" icon="pi-wrench"
+  subtitle="Create roles and their responsibilities, and choose exactly which modules and screens each role can use. Everything is stored in the database."
+  [crumbs]="[{ label: 'Platform' }, { label: 'Creations' }]">
+  <button type="button" class="btn btn-primary btn-action" (click)="openNew()"><i class="pi pi-plus" aria-hidden="true"></i><span>New role</span></button>
+</hms-page-header>
+
+@if (error()) {
+  <hms-state-block kind="error" [message]="error()" (retry)="load()" />
+} @else if (loading()) {
+  <p class="cr-empty" role="status" aria-busy="true">Loading roles…</p>
+} @else {
+  <hms-kpi-grid class="d-block mb-4" label="Role figures" [items]="kpis()" />
+  <div class="cr-tabs" role="tablist" aria-label="Creations">
+    <button type="button" role="tab" [attr.aria-selected]="kind() === 'templates'" [class.on]="kind() === 'templates'" (click)="switchTo('templates')">
+      Hospital role templates <span class="cr-count">{{ templates().length }}</span>
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="kind() === 'platform'" [class.on]="kind() === 'platform'" (click)="switchTo('platform')">
+      Platform admin roles <span class="cr-count">{{ platformRoles().length }}</span>
+    </button>
+  </div>
+  <p class="cr-hint">
+    @if (kind() === 'templates') {
+      A template is a ready-made role for hospitals. Apply it to hospitals to create the role there; only permissions in modules a hospital has been released are granted.
+    } @else {
+      Roles for Super Admin team members. Changing a role's permissions affects administrators added afterwards; existing administrators keep the permissions they hold.
+    }
+  </p>
+
+  <input class="cr-search" type="search" placeholder="Search roles" aria-label="Search roles" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+
+  <div class="cr-list">
+    @for (r of rows(); track r.id) {
+      <article class="cr-card">
+        <header>
+          <div>
+            <h2>{{ r.name }}
+              @if (r.isSystem) {<span class="cr-badge">Built-in</span>}
+              @if (!r.isActive) {<span class="cr-badge off">Inactive</span>}
+            </h2>
+            <p>{{ r.description || 'No description.' }}</p>
+          </div>
+          <div class="cr-actions">
+            @if (kind() === 'templates') {
+              <button type="button" class="btn btn-secondary btn-action" [disabled]="!r.isActive" (click)="openApply(r)">Apply to hospitals</button>
+            }
+            <button type="button" class="btn btn-secondary btn-action" (click)="openEdit(r)">Edit</button>
+            @if (!r.isSystem) {
+              <button type="button" class="btn btn-secondary btn-action cr-del" (click)="remove(r)">Delete</button>
+            }
+          </div>
+        </header>
+        @if (r.responsibilities.length) {
+          <ul class="cr-resp">
+            @for (x of r.responsibilities; track x) {<li>{{ x }}</li>}
+          </ul>
+        }
+        <footer>
+          <span><strong>{{ r.permissions.length }}</strong> permissions</span>
+          @if (kind() === 'platform') {<span><strong>{{ r.inUse }}</strong> administrators</span>}
+          <span class="cr-by">Updated {{ r.updatedAtUtc | date: 'medium' }} by {{ r.updatedBy }}</span>
+        </footer>
+      </article>
+    } @empty {
+      <p class="cr-empty">No roles yet. Use “New role” to create the first one.</p>
+    }
+  </div>
+}
+
+@if (editor(); as e) {
+  <p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true" [style]="{ width: '60rem', maxWidth: '96vw' }"
+    [header]="e.id ? 'Edit role' : 'New role'" (onHide)="closeEditor()">
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="crName" pInputText class="w-100" maxlength="100" [ngModel]="e.name" (ngModelChange)="patch({ name: $event })" [disabled]="e.isSystem" />
+          <label for="crName">Role name <span class="text-danger">*</span></label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12 col-md-6">
+        <p-floatlabel variant="on">
+          <input id="crDesc" pInputText class="w-100" maxlength="500" [ngModel]="e.description" (ngModelChange)="patch({ description: $event })" />
+          <label for="crDesc">Description</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-12">
+        <p-floatlabel variant="on">
+          <textarea id="crResp" pTextarea class="w-100" rows="4" [ngModel]="e.responsibilities" (ngModelChange)="patch({ responsibilities: $event })"></textarea>
+          <label for="crResp">Responsibilities (one per line)</label>
+        </p-floatlabel>
+      </div>
+      @if (!e.isSystem) {
+        <div class="col-12">
+          <label class="cr-check"><input type="checkbox" [checked]="e.isActive" (change)="patch({ isActive: !e.isActive })" /> Active</label>
+        </div>
+      }
+    </div>
+
+    <h3 class="cr-h">Access — modules, screens and permissions</h3>
+    @if (e.isOwner) {<p class="cr-hint">The Platform Owner always holds every platform permission.</p>}
+    <div class="cr-picker">
+      @for (m of pickerModules(); track m.key) {
+        <section class="cr-mod">
+          <header>
+            <label class="cr-check">
+              <input type="checkbox" [checked]="moduleState(m) === 'all'" [indeterminate]="moduleState(m) === 'some'" [disabled]="e.isOwner" (change)="toggleModule(m)" />
+              <strong>{{ m.name }}</strong>
+            </label>
+            <small>{{ m.description }}</small>
+            @if (m.screens.length) {<small class="cr-screens">Screens: {{ m.screens.map(s => s.label).join(' · ') }}</small>}
+          </header>
+          <ul>
+            @for (p of m.permissions; track p.code) {
+              <li>
+                <label class="cr-check">
+                  <input type="checkbox" [checked]="has(p.code)" [disabled]="e.isOwner" (change)="toggle(p.code)" />
+                  <span><b>{{ p.name }}</b>
+                    @if (screensFor(m, p)) {<em> opens {{ screensFor(m, p) }}</em>}
+                    <small>{{ p.description }}</small></span>
+                </label>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    @if (editorError()) {<p class="cr-error" role="alert">{{ editorError() }}</p>}
+    <ng-template #footer>
+      <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="closeEditor()">Cancel</button>
+      <button type="button" class="btn btn-primary h-44-btn px-4" [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : 'Save role' }}</button>
+    </ng-template>
+  </p-dialog>
+}
+
+@if (applyTarget(); as t) {
+  <p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true" [style]="{ width: '34rem', maxWidth: '96vw' }"
+    [header]="'Apply “' + t.name + '” to hospitals'" (onHide)="closeApply()">
+    @if (applyResults(); as results) {
+      <ul class="cr-results">
+        @for (r of results; track r.hospitalId) {
+          <li>
+            <strong>{{ r.hospitalName }}</strong>
+            @if (r.status === 'created') {Created with {{ r.granted }} permissions@if (r.notReleased) { ({{ r.notReleased }} skipped: module not released) }}
+            @else {Already has a role with this name; left unchanged.}
+          </li>
+        }
+      </ul>
+    } @else {
+      <ul class="cr-hosp">
+        @for (h of hospitals(); track h.id) {
+          <li><label class="cr-check"><input type="checkbox" [checked]="chosenHospitals().has(h.id)" (change)="toggleHospital(h.id)" /> <span>{{ h.name }} <small>{{ h.code }}</small></span></label></li>
+        } @empty {<li class="cr-empty">No hospitals found.</li>}
+      </ul>
+    }
+    <ng-template #footer>
+      <button type="button" class="btn btn-secondary h-44-btn px-4" (click)="closeApply()">{{ applyResults() ? 'Close' : 'Cancel' }}</button>
+      @if (!applyResults()) {
+        <button type="button" class="btn btn-primary h-44-btn px-4" [disabled]="saving() || !chosenHospitals().size" (click)="apply()">{{ saving() ? 'Applying…' : 'Apply role' }}</button>
+      }
+    </ng-template>
+  </p-dialog>
+}

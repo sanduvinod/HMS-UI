@@ -1,0 +1,396 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <h1 class="h2 mb-1">
+      {{ editingPatientId ? 'Edit Patient Details' : 'Register Patient' }}
+    </h1>
+    <p class="subtitle text-muted mb-0">Confirm patient records and demographics before saving.</p>
+  </div>
+</div>
+
+@if (saveError()) {
+<div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+  <i class="pi pi-exclamation-circle fs-4 me-2" aria-hidden="true"></i>
+  <div>
+    <strong>Registration Error:</strong> {{ saveError() }}
+  </div>
+</div>
+}
+
+@if (editingPatientId) {
+
+<section class="card identity-card shadow-sm p-4 mb-4">
+  @if (current(); as p) {
+  <div class="identity-main">
+    <span class="identity-avatar" aria-hidden="true">{{ initials(p.name) }}</span>
+    <div class="identity-text">
+      <h2 class="identity-name">{{ p.name }}</h2>
+      <div class="identity-meta">
+        <span class="uhid-chip">{{ p.id }}</span>
+        <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>{{ ageText(p) }}</span>
+        <span class="meta-chip"><i class="pi pi-user" aria-hidden="true"></i>{{ p.sex || '—' }}</span>
+        <span class="meta-chip"><i class="pi pi-phone" aria-hidden="true"></i>+91 {{ p.phone }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="identity-stats">
+    <div class="stat-box">
+      <span class="stat-title">{{ L.registered }}</span>
+      <strong>{{ dateText(p.registered) }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-title">Edits</span>
+      <strong>{{ editCount() }}</strong>
+    </div>
+  </div>
+  } @else {
+  <div class="identity-main">
+    <p-skeleton shape="circle" size="64px"></p-skeleton>
+    <div class="flex-grow-1">
+      <p-skeleton width="220px" height="1.6rem" styleClass="mb-2"></p-skeleton>
+      <p-skeleton width="320px" height="1.1rem"></p-skeleton>
+    </div>
+  </div>
+  }
+</section>
+}
+
+<form [formGroup]="patientForm" (ngSubmit)="save()" novalidate>
+  <div class="registration-layout">
+    <div class="form-sections">
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+            <span class="section-icon "><i class="pi pi-user" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Personal Details</h2>
+              <p class="text-muted small mb-0">Ensure official identity information matches the patient.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+
+        <div class="row g-3">
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="fullName" name="name" formControlName="name" maxlength="120" autocomplete="off"
+                class="w-100" [class.ng-invalid]="submitted && patientForm.controls.name.invalid"
+                [class.ng-dirty]="submitted" aria-required="true" />
+              <label for="fullName">{{ L.name }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.name.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ patientForm.controls.name.value ? L.name + ' must be at least 2 characters.' : L.name + ' is required.' }}
+            </small>
+            }
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="dob" formControlName="dob" dateFormat="yy-mm-dd" dataType="string"
+                [showIcon]="true" iconDisplay="input" [showClear]="true"
+                class="w-100" [fluid]="true" styleClass="w-100" inputStyleClass="w-100" appendTo="body"></p-datepicker>
+              <label for="dob">{{ L.dob }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-6 col-sm-3 col-md-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="age" formControlName="age" inputmode="numeric" maxlength="3" autocomplete="off"
+                class="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.age.invalid" />
+              <label for="age">{{ L.age }}</label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.age.invalid) {
+            <small class="field-error text-danger d-block mt-1">{{ L.age }} must be 0 to 130.</small>
+            }
+          </div>
+
+          <div class="col-6 col-sm-3 col-md-3">
+            <p-floatlabel variant="on">
+              <p-select inputId="sex" formControlName="sex" [options]="genderOptions" optionLabel="label"
+                optionValue="value" styleClass="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.sex.invalid"></p-select>
+              <label for="sex">{{ L.sex }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.sex.invalid) {
+            <small class="field-error text-danger d-block mt-1">{{ L.sex }} is required.</small>
+            }
+          </div>
+        </div>
+
+      </section>
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">02</span>
+            <span class="section-icon teal"><i class="pi pi-id-card" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Contact &amp; Identification</h2>
+              <p class="text-muted small mb-0">Communication and government identity numbers.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="aadhaar" formControlName="aadhaar" inputmode="numeric" maxlength="12"
+                autocomplete="off" class="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.aadhaar.invalid" />
+              <label for="aadhaar">{{ L.aadhaar }}</label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.aadhaar.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ L.aadhaar }} must be 12 digits.
+            </small>
+            }
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-inputgroup class="phone-group">
+              <p-inputgroup-addon>+91</p-inputgroup-addon>
+              <p-floatlabel variant="on">
+                <input pInputText id="phone" type="tel" inputmode="numeric" formControlName="phone" maxlength="10" autocomplete="off"
+                  class="w-100" [class.ng-invalid]="submitted && patientForm.controls.phone.invalid" />
+                <label for="phone">{{ L.phone }} <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </p-inputgroup>
+            @if (submitted && patientForm.controls.phone.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ patientForm.controls.phone.value ? L.phone + ' must be 10 digits starting with 6–9.' : L.phone + ' is required.' }}
+            </small>
+            }
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-inputgroup class="phone-group">
+              <p-inputgroup-addon>+91</p-inputgroup-addon>
+              <p-floatlabel variant="on">
+                <input pInputText id="altPhone" type="tel" inputmode="numeric" formControlName="altPhone" maxlength="10" autocomplete="off"
+                  class="w-100" [class.ng-invalid]="submitted && patientForm.controls.altPhone.invalid" />
+                <label for="altPhone">{{ L.altPhone }}</label>
+              </p-floatlabel>
+            </p-inputgroup>
+            @if (submitted && patientForm.controls.altPhone.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ L.altPhone }} must be 10 digits starting with 6–9.
+            </small>
+            }
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="email" type="email" formControlName="email" maxlength="160" class="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.email.invalid" />
+              <label for="email">{{ L.email }}</label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.email.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ L.email }} must be a valid email.
+            </small>
+            }
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="occupation" formControlName="occupation" maxlength="100" class="w-100" />
+              <label for="occupation">{{ L.occupation }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-select inputId="referredBy" formControlName="referredBy" [options]="referralOptions"
+                optionLabel="label" optionValue="value" [filter]="true" filterBy="label" [showClear]="true"
+                styleClass="w-100"></p-select>
+              <label for="referredBy">{{ L.referredBy }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <p-select inputId="registration" formControlName="registration" [options]="registrationOptions()"
+                optionLabel="label" optionValue="value" [filter]="true" filterBy="name,phone" [showClear]="true" (onChange)="onRegistrationChange()"
+                emptyFilterMessage="No registration found" emptyMessage="No registrations available"
+                styleClass="w-100"></p-select>
+              <label for="registration">{{ L.registration }}</label>
+            </p-floatlabel>
+            @if (selectedRegistration; as r) {
+            <small class="text-muted d-block mt-1">{{ r.name }}@if (r.phone) { · {{ r.phone }} }</small>
+            }
+          </div>
+
+          <div class="col-12 col-md-8">
+            <p-floatlabel variant="on">
+              <input pInputText id="address" formControlName="address" maxlength="500" class="w-100" />
+              <label for="address">{{ L.address }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="city" formControlName="city" maxlength="100" class="w-100" />
+              <label for="city">{{ L.city }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input pInputText id="postalCode" formControlName="postalCode" maxlength="6" class="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.postalCode.invalid" />
+              <label for="postalCode">{{ L.postalCode }}</label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.postalCode.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ L.postalCode }} must be 6 digits.
+            </small>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">03</span>
+            <span class="section-icon rose"><i class="pi pi-phone" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Emergency Contact</h2>
+              <p class="text-muted small mb-0">Next of kin or guardian contact details for urgent hospital
+                notifications.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <input pInputText id="emergencyName" formControlName="emergencyName" maxlength="120" class="w-100" />
+              <label for="emergencyName">{{ L.emergencyName }}</label>
+            </p-floatlabel>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <p-inputgroup class="phone-group">
+              <p-inputgroup-addon>+91</p-inputgroup-addon>
+              <p-floatlabel variant="on">
+                <input pInputText id="emergencyPhone" type="tel" inputmode="numeric" formControlName="emergencyPhone" maxlength="10" autocomplete="off"
+                  class="w-100" [class.ng-invalid]="submitted && patientForm.controls.emergencyPhone.invalid" />
+                <label for="emergencyPhone">{{ L.emergencyPhone }}</label>
+              </p-floatlabel>
+            </p-inputgroup>
+            @if (submitted && patientForm.controls.emergencyPhone.invalid) {
+            <small class="field-error text-danger d-block mt-1">
+              {{ L.emergencyPhone }} must be 10 digits starting with 6–9.
+            </small>
+            }
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="registration-side">
+      @if (editingPatientId) {
+      <section class="card shadow-sm p-4 history-card">
+        <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+          <span class="section-icon amber"><i class="pi pi-history" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0">History</h2>
+        </div>
+        @if (historyError()) {
+        <p class="small text-danger mb-0">{{ historyError() }}</p>
+        } @else if (historyLoading() || !history()) {
+        @for (r of skeletonRows; track r) {
+        <p-skeleton width="100%" height="3.2rem" styleClass="mb-2"></p-skeleton>
+        }
+        } @else {
+        <ol class="timeline">
+          @for (e of history()!.entries; track $index) {
+          <li class="timeline-item" [class.created]="e.action === 'Registered'">
+            <span class="timeline-dot" aria-hidden="true"></span>
+            <div class="timeline-body">
+              <div class="timeline-head">
+                <b>{{ e.action }}</b>
+                <span class="timeline-when">{{ when(e.atUtc) }}</span>
+              </div>
+              <div class="timeline-by">by {{ e.by }}</div>
+              @for (c of e.changes; track $index) {
+              <div class="timeline-change">
+                <span class="change-field">{{ c.field }}</span>
+                <span class="change-from">{{ c.from }}</span>
+                <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                <span class="change-to">{{ c.to }}</span>
+              </div>
+              }
+            </div>
+          </li>
+          } @empty {
+          <li class="timeline-empty">
+            Registered on {{ when(history()!.registeredAtUtc) }} by {{ history()!.registeredBy }}. No edits recorded yet.
+          </li>
+          }
+        </ol>
+        }
+      </section>
+      } @else {
+      <div class="card guidance shadow-sm p-4 mb-3">
+        <span class="guide-icon pi pi-verified fs-2 text-primary mb-2"></span>
+        <h2 class="h6 fw-bold">Registration Checklist</h2>
+        <p class="text-muted small">
+          Verify spelling, phone number and official date of birth with the patient before submitting.
+        </p>
+        <hr class="my-3" />
+        <h3 class="h6 fw-semibold mb-1">Patient UHID</h3>
+        <p class="text-muted small mb-3">
+          Patient IDs are assigned automatically by the server sequence and retained when editing.
+        </p>
+        <h3 class="h6 fw-semibold mb-1">Already registered?</h3>
+        <p class="text-muted small mb-3">
+          Search the directory to avoid creating unnecessary duplicate records.
+        </p>
+        <button type="button" class="btn btn-outline-primary btn-sm w-100" (click)="cancel()">
+          <i class="pi pi-search me-1"></i> Search Directory
+        </button>
+      </div>
+
+      <div class="privacy-box p-3 rounded bg-light border text-muted small d-flex align-items-center gap-2">
+        <i class="pi pi-shield fs-4 text-secondary"></i>
+        <span>
+          Records are securely saved on the hospital server. Access is restricted to authorized hospital personnel.
+        </span>
+      </div>
+      }
+    </aside>
+  </div>
+
+  <div class="save-bar save-bar--plain">
+    @if (submitted && patientForm.invalid) {
+    <span class="save-error" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      Please fill all the mandatory fields marked with *.
+    </span>
+    }
+    <div class="save-actions ms-auto">
+      <button type="button" class="btn btn-action btn-cancel" (click)="cancel()" [disabled]="saving()">
+        <i class="pi pi-times" aria-hidden="true"></i>
+        <span>Cancel</span>
+      </button>
+      <button type="submit" class="btn btn-action btn-save" [disabled]="saving() || loadingCurrent()">
+        @if (saving()) {
+        <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent"
+          animationDuration=".5s"></p-progressspinner>
+        <span>Saving...</span>
+        } @else {
+        <i class="pi pi-check" aria-hidden="true"></i>
+        <span>{{ editingPatientId ? 'Save Changes' : 'Register Patient' }}</span>
+        }
+      </button>
+    </div>
+  </div>
+</form>

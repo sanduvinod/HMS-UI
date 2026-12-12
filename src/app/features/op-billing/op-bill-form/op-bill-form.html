@@ -1,0 +1,279 @@
+<div class="page-heading registration-heading mb-4">
+  <div>
+    <h1 class="h2 mb-1">New OP Bill</h1>
+    <p class="subtitle text-muted mb-0">Choose the patient and doctor, add services and take the first payment.</p>
+  </div>
+</div>
+
+@if (saveError()) {
+<div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+  <i class="pi pi-exclamation-circle fs-4 me-2" aria-hidden="true"></i>
+  <div><strong>Invoice could not be saved:</strong> {{ saveError() }}</div>
+</div>
+}
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="billing-grid">
+    <div class="billing-main">
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">01</span>
+            <span class="section-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Patient &amp; Consultation</h2>
+              <p class="text-muted small mb-0">Confirm the patient before adding charges.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="opPatient" formControlName="patientId" [options]="patientOptions()" optionLabel="label" optionValue="value"
+                [filter]="true" filterBy="label" [resetFilterOnHide]="false" (onFilter)="onPatientFilter($event.filter)" emptyFilterMessage="No patient found"
+                appendTo="body" styleClass="w-100 h-44-select" [class.ng-invalid]="submitted && !form.controls.patientId.value" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="opPatient">Patient <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && !form.controls.patientId.value) { <small class="field-error text-danger d-block mt-1">Patient is required.</small> }
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="opDoctor" formControlName="doctor" [options]="doctors()" (onChange)="doctorSelected()" [filter]="doctors().length > 5"
+                appendTo="body" styleClass="w-100 h-44-select" [class.ng-invalid]="submitted && !form.controls.doctor.value" [class.ng-dirty]="submitted" aria-required="true"></p-select>
+              <label for="opDoctor">Consulting Doctor <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && !form.controls.doctor.value) { <small class="field-error text-danger d-block mt-1">Consulting Doctor is required.</small> }
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-datepicker inputId="opInvoiceDate" formControlName="invoiceDate" [showTime]="true" hourFormat="12" dateFormat="dd M yy"
+                [showIcon]="true" iconDisplay="input" [fluid]="true" appendTo="body" styleClass="w-100" inputStyleClass="w-100"
+                [class.ng-invalid]="submitted && dateInvalid" [class.ng-dirty]="submitted" aria-required="true"></p-datepicker>
+              <label for="opInvoiceDate">Invoice Date &amp; Time <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            <small class="text-muted d-block mt-1">Today by default. Choose an earlier date or time to bill a past visit.</small>
+            @if (submitted && dateInvalid) { <small class="field-error text-danger d-block mt-1">Invoice Date &amp; Time is required and cannot be in the future.</small> }
+          </div>
+        </div>
+      </section>
+
+      @if (showServiceForm) {
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="section-heading d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="section-icon teal"><i class="pi pi-tag" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">New OP Billing Service</h2>
+              <p class="text-muted small mb-0">Saves the service to the hospital's service list and adds one unit to this bill.</p>
+            </div>
+          </div>
+          <span class="required-note small text-muted"><em class="text-danger">*</em> Required</span>
+        </div>
+        <div [formGroup]="serviceForm" class="row g-3">
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input id="opSvcName" pInputText formControlName="name" maxlength="120" class="w-100" [class.ng-invalid]="serviceSubmitted && serviceForm.controls.name.invalid" [class.ng-dirty]="serviceSubmitted" />
+              <label for="opSvcName">Service Name <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (serviceSubmitted && serviceForm.controls.name.invalid) { <small class="field-error text-danger d-block mt-1">Service Name is required.</small> }
+          </div>
+          <div class="col-12 col-md-4">
+            <app-pick-or-add inputId="opSvcCat" label="Category" noun="category" [options]="config.categories" formControlName="category"
+              [invalid]="serviceSubmitted && serviceForm.controls.category.invalid" />
+            @if (serviceSubmitted && serviceForm.controls.category.invalid) { <small class="field-error text-danger d-block mt-1">Category is required.</small> }
+          </div>
+          <div class="col-12 col-md-4">
+            <p-floatlabel variant="on">
+              <input id="opSvcPrice" pInputText type="number" min="0" step="0.01" formControlName="price" class="w-100" [class.ng-invalid]="serviceSubmitted && serviceForm.controls.price.invalid" [class.ng-dirty]="serviceSubmitted" />
+              <label for="opSvcPrice">Price (₹) <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (serviceSubmitted && serviceForm.controls.price.invalid) { <small class="field-error text-danger d-block mt-1">Price (₹) is required.</small> }
+          </div>
+          @if (serviceError(); as m) { <div class="col-12"><small class="field-error text-danger d-block">{{ m }}</small></div> }
+          <div class="col-12 d-flex justify-content-end gap-2 service-form-actions">
+            <button class="btn btn-action btn-cancel" type="button" (click)="showServiceForm = false"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+            <button class="btn btn-action btn-save" type="button" (click)="createService()"><i class="pi pi-check" aria-hidden="true"></i><span>Add To Bill</span></button>
+          </div>
+        </div>
+      </section>
+      }
+
+      <section class="card form-card shadow-sm p-4 mb-4">
+        <div class="card-title d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <span class="step-badge">02</span>
+            <span class="section-icon teal"><i class="pi pi-list" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h5 mb-0">Add Services</h2>
+              <p class="text-muted small mb-0">{{ catalogue().length ? "Prices come from the hospital's service list." : catalogueLoaded() ? 'The service list is empty. Add one with "Create extra service".' : 'Loading services…' }}</p>
+            </div>
+          </div>
+          @if (canCreateService) {
+          <button type="button" class="btn btn-secondary h-44-btn px-3" (click)="showServiceForm = !showServiceForm">＋ Create extra service</button>
+          }
+        </div>
+        <div class="row g-3 align-items-center mb-3 filter-toolbar">
+          <div class="col-12 col-md-6">
+            <div class="search-input-box position-relative">
+              <p-iconfield class="w-100">
+                <p-inputicon class="pi pi-search" aria-hidden="true"></p-inputicon>
+                <input pInputText [ngModel]="query()" (ngModelChange)="query.set($event)" [ngModelOptions]="{ standalone: true }" placeholder="Search consultation, test or procedure..." aria-label="Search services" class="w-100 h-44 pe-5" />
+              </p-iconfield>
+              @if (query()) { <button type="button" class="clear-search-btn position-absolute border-0 bg-transparent text-muted" (click)="query.set('')" aria-label="Clear search"><i class="pi pi-times"></i></button> }
+            </div>
+          </div>
+          <div class="col-12 col-md-6">
+            <p-floatlabel variant="on">
+              <p-select inputId="opCatFilter" [options]="config.categories" emptyMessage="No categories yet." [ngModel]="category() || null" (ngModelChange)="category.set($event || '')" [ngModelOptions]="{ standalone: true }"
+                [showClear]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+              <label for="opCatFilter">Category</label>
+            </p-floatlabel>
+          </div>
+        </div>
+        <div class="service-table" role="list">
+          <div class="service-row service-head" aria-hidden="true"><span>Service</span><span>Category</span><span class="text-end">Price</span><span></span></div>
+          @for (s of matches(); track s.id) {
+          <button type="button" class="service-row" role="listitem" (click)="add(s)" [attr.aria-label]="'Add ' + s.name">
+            <b>{{ s.name }}</b><span class="svc-cat">{{ s.category }}</span><strong class="text-end">{{ money(s.price) }}</strong><i class="pi pi-plus-circle svc-add" aria-hidden="true"></i>
+          </button>
+          } @empty {
+          <div class="service-empty"><i class="pi pi-search" aria-hidden="true"></i><b>No services found</b><span>{{ catalogue().length ? 'Try a different search or category.' : 'The service list is empty. Add one with "Create extra service".' }}</span></div>
+          }
+        </div>
+      </section>
+
+      <div class="billing-category-cards">
+        <div class="card-title"><h2>Bill items <span class="count-pill">{{ lines().length }}</span></h2></div>
+        @for (g of groups(); track g.category) {
+        <section class="card billing-category">
+          <div class="card-title"><h2>{{ g.category }}</h2><strong>{{ paiseMoney(g.amount) }}</strong></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Service</th><th>Rate</th><th>Qty</th><th>Amount</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (l of g.lines; track l.key) {
+                <tr>
+                  <td>{{ l.name }}</td>
+                  <td>{{ money(l.price) }}</td>
+                  <td><input pInputText class="qty-input p-inputtext-sm" type="number" min="1" max="99" [ngModel]="l.quantity" [disabled]="!!l.locked" (ngModelChange)="setQty(l, $event)" [ngModelOptions]="{ standalone: true }" [attr.aria-label]="'Quantity for ' + l.name" /></td>
+                  <td>{{ money(l.price * (l.quantity || 0)) }}</td>
+                  <td>@if (l.locked) { <span class="text-muted small" title="Charged on a patient's first bill">First visit</span> } @else { <button type="button" class="btn btn-sm btn-light border action-btn text-danger" (click)="remove(l)" [attr.aria-label]="'Remove ' + l.name"><i class="pi pi-times" aria-hidden="true"></i></button> }</td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        } @empty {
+        <div class="card empty"><h3>No bill items</h3><p>Add services to create category cards.</p></div>
+        }
+      </div>
+      @if (submitted && !hasChosenItems) { <small class="field-error text-danger d-block mt-2">Bill items: add at least one service.</small> }
+      <p class="preview-footnote">OP pharmacy entries are charge-only. Use Pharmacy for medicine batches and dispensing; avoid billing the same item twice.</p>
+    </div>
+
+    <aside class="card bill-summary">
+      <div class="summary-top"><span class="eyebrow">BILL SUMMARY</span><h2>Review &amp; collect</h2></div>
+      <div class="summary-body">
+        <div class="amount-row"><span>Subtotal</span><b>{{ paiseMoney(totals().subtotal) }}</b></div>
+        @if (membership().membershipId) {
+        <div class="membership-ribbon"><b>Membership benefit</b><small>{{ membership().membershipId }}</small><span>Savings {{ paiseMoney(membership().amount) }}</span></div>
+        }
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <input id="opManualDiscount" pInputText type="number" min="0" step="0.01" class="w-100" formControlName="discount" />
+            <label for="opManualDiscount">{{ authorityPicked ? 'Discount (₹) — from the percentage' : 'Manual Discount (₹)' }}</label>
+          </p-floatlabel>
+        </div>
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <p-select inputId="opAuthority" formControlName="authorityId" [options]="authorityOptions()" optionLabel="label" optionValue="value"
+              [showClear]="true" (onChange)="authorityChanged()" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+            <label for="opAuthority">Authority (optional)</label>
+          </p-floatlabel>
+          <small class="text-muted d-block mt-1">Who approved the discount. Picking one fills the percentage below; you can change it.</small>
+        </div>
+        @if (authorityPicked) {
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <input id="opDiscountPercent" pInputText type="number" min="0" max="100" step="0.01" class="w-100" formControlName="percent" [class.ng-invalid]="submitted && percentInvalid" [class.ng-dirty]="submitted" />
+            <label for="opDiscountPercent">Discount (%) <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (submitted && percentInvalid) { <small class="field-error text-danger d-block mt-1">Discount (%) must be between 0 and 100.</small> }
+        </div>
+        }
+        @if (form.controls.discount.value > 0 && !authorityPicked) {
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <textarea id="opDiscountReason" pTextarea class="w-100" formControlName="reason" maxlength="250" rows="2" [class.ng-invalid]="submitted && discountReasonMissing" [class.ng-dirty]="submitted"></textarea>
+            <label for="opDiscountReason">Discount Reason <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (submitted && discountReasonMissing) { <small class="field-error text-danger d-block mt-1">Discount Reason is required.</small> }
+        </div>
+        }
+        <div class="amount-row"><span>Discount</span><span>− {{ paiseMoney(totals().discount) }}</span></div>
+        <div class="total-row"><span>Total payable</span><strong>{{ paiseMoney(totals().total) }}</strong></div>
+        @if (advanceAvailable() > 0) {
+        <div class="amount-row"><label class="d-flex align-items-center gap-2 mb-0"><input type="checkbox" [checked]="useAdvance()" (change)="useAdvance.set(!useAdvance())" />
+          <span>Apply advance held ({{ paiseMoney(advanceAvailable()) }})</span></label><b>@if (advanceCredit() > 0) { − {{ paiseMoney(advanceCredit()) }} }</b></div>
+        }
+        @if (bookingCredit() > 0) {
+        <div class="amount-row"><span>Collected at booking ({{ appointment()!.token }} · {{ appointment()!.mode }})</span><b>− {{ paiseMoney(bookingCredit()) }}</b></div>
+        @if (advance() > 0) {
+        <div class="amount-row"><span>Advance held for the patient</span><b>{{ paiseMoney(advance()) }}</b></div>
+        }
+        }
+        @if (totals().both) { <p class="field-error text-danger small" role="alert">Membership and manual or authority discounts cannot be combined. Remove one of them.</p> }
+        @else if (totals().over) { <p class="field-error text-danger small" role="alert">Discount cannot exceed the subtotal.</p> }
+        @else if (totals().bad) { <p class="field-error text-danger small" role="alert">Check quantities (1 to 99) and the discount.</p> }
+
+        <hr />
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <input id="opPaidAmt" pInputText type="number" min="0" step="0.01" class="w-100" formControlName="paid" aria-required="true"
+              [class.ng-invalid]="submitted && paidInvalid" [class.ng-dirty]="submitted" />
+            <label for="opPaidAmt">Amount Received (₹) <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (paidError(); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <p-select inputId="opPayMode" formControlName="mode" [options]="modes" appendTo="body" styleClass="w-100 h-44-select"
+              [class.ng-invalid]="submitted && modeMissing" [class.ng-dirty]="submitted"></p-select>
+            <label for="opPayMode">Payment Method @if (paidMissing || paidNumber > 0) { <span class="text-danger">*</span> }</label>
+          </p-floatlabel>
+          @if (submitted && modeMissing) { <small class="field-error text-danger d-block mt-1">Payment Method is required.</small> }
+        </div>
+        @if (form.controls.mode.value && form.controls.mode.value !== 'Cash' && !paidMissing && paidNumber > 0) {
+        <div class="mb-3">
+          <p-floatlabel variant="on">
+            <input id="opTxnRef" pInputText class="w-100" maxlength="100" formControlName="reference" [class.ng-invalid]="submitted && referenceMissing" [class.ng-dirty]="submitted" />
+            <label for="opTxnRef">Transaction Reference <span class="text-danger">*</span></label>
+          </p-floatlabel>
+          @if (submitted && referenceMissing) { <small class="field-error text-danger d-block mt-1">Transaction Reference is required.</small> }
+        </div>
+        }
+        <div class="amount-row"><span>Remaining balance</span><b>{{ paiseMoney(outstanding) }}</b></div>
+        <p class="preview-footnote">Record the payment taken at the counter. Enter only the transaction reference, never card numbers or bank details. Use zero for unpaid.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="save-bar save-bar--plain">
+    @if (submitted && hasErrors) {
+    <span class="save-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>Please fill all the mandatory fields marked with *.</span>
+    }
+    <div class="save-actions ms-auto">
+      <button type="button" class="btn btn-action btn-cancel" (click)="cancel()" [disabled]="saving()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+      <button type="submit" class="btn btn-action btn-save" [disabled]="saving()">
+        @if (saving()) {
+        <p-progressspinner styleClass="w-1rem h-1rem" strokeWidth="8" fill="transparent" animationDuration=".5s"></p-progressspinner><span>Saving...</span>
+        } @else {
+        <i class="pi pi-check" aria-hidden="true"></i><span>Save Bill</span>
+        }
+      </button>
+    </div>
+  </div>
+</form>

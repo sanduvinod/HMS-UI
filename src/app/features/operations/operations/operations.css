@@ -1,0 +1,9 @@
+
+.record-grid { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 8px 14px; margin: 14px 0; font-size: 14px; }
+.record-grid dt { color: var(--muted); }
+.record-grid dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.galen-equipment-check img { margin-top: 6px; border-radius: var(--radius-xs); }
+@media (max-width: 639.98px) {
+  .record-grid { grid-template-columns: 1fr; gap: 2px; }
+  .record-grid dd { margin-bottom: 8px; }
+}

@@ -1,0 +1,177 @@
+<p-dialog [visible]="true" [modal]="true" [draggable]="false" [resizable]="false" [blockScroll]="true" [style]="{ width: '56rem', maxWidth: '96vw' }"
+  [header]="'Nursing care · ' + patient().patientName" (onHide)="closed.emit()">
+  <div class="nc-summary">
+    <span class="nc-type" [class.ip]="patient().type === 'IP'">{{ patient().type }}</span>
+    <span><b>{{ patient().reference }}</b></span>
+    @if (patient().uhid) { <span class="text-muted">{{ patient().uhid }}</span> }
+    <span class="text-muted">{{ patient().location }}</span>
+    @if (patient().floor) { <span><i class="pi pi-building" aria-hidden="true"></i> {{ patient().floor }}</span> }
+    @if (patient().nurseName) { <span><i class="pi pi-user" aria-hidden="true"></i> {{ patient().nurseName }}</span> }
+  </div>
+
+  <ul class="nav nav-pills gap-2 mb-3" role="tablist">
+    <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'vitals'" [attr.aria-selected]="tab() === 'vitals'" (click)="setTab('vitals')"><i class="pi pi-heart-fill me-1" aria-hidden="true"></i>Vitals</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'services'" [attr.aria-selected]="tab() === 'services'" (click)="setTab('services')"><i class="pi pi-plus-circle me-1" aria-hidden="true"></i>Add services</button></li>
+    <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'activity'" [attr.aria-selected]="tab() === 'activity'" (click)="setTab('activity')"><i class="pi pi-history me-1" aria-hidden="true"></i>Activity</button></li>
+  </ul>
+
+  @if (tab() === 'vitals') {
+    @if (!canWrite()) {
+      <p class="text-muted small">You can view vitals but not record them.</p>
+    } @else {
+    <form [formGroup]="vitalsForm" (ngSubmit)="saveVitals()" novalidate>
+      @if (vitalsError()) { <div class="alert alert-danger py-2 small" role="alert">{{ vitalsError() }}</div> }
+      <div class="row g-3">
+        @if (!restricted()) {
+        <div class="col-12 col-md-6">
+          <p-floatlabel variant="on">
+            <p-select inputId="ncNurse" [options]="nurseOptions()" formControlName="nurse" optionLabel="label" optionValue="value" [filter]="true" appendTo="body" styleClass="w-100 h-44-select" [showClear]="true"></p-select>
+            <label for="ncNurse">Recording nurse <span class="text-danger">*</span></label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-6 d-none d-md-block"></div>
+        }
+        @for (f of vitalsFields; track f.key) {
+        <div class="col-6 col-md-4">
+          <p-floatlabel variant="on">
+            <input [id]="'nc-' + f.key" pInputText class="w-100" type="number" [step]="f.step" [formControlName]="f.key" [class.ng-invalid]="!!fieldError(f.key)" [class.ng-dirty]="vitalsSubmitted()" />
+            <label [for]="'nc-' + f.key">{{ f.label }}</label>
+          </p-floatlabel>
+          @if (fieldError(f.key); as m) { <small class="field-error text-danger d-block mt-1">{{ m }}</small> }
+        </div>
+        }
+        <div class="col-12">
+          <p-floatlabel variant="on">
+            <textarea id="ncNotes" pTextarea class="w-100" rows="2" maxlength="1000" formControlName="notes"></textarea>
+            <label for="ncNotes">Notes</label>
+          </p-floatlabel>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-3">
+        <button type="submit" class="btn btn-primary btn-action" [disabled]="savingVitals()"><i class="pi pi-check" aria-hidden="true"></i><span>Save vitals</span></button>
+      </div>
+
+      <hr class="my-3" />
+      <h3 class="h6 mb-2">Assign a nurse to record the vitals</h3>
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-5">
+          <p-floatlabel variant="on">
+            <p-select inputId="ncAssign" [options]="nurseOptions()" [(ngModel)]="assignNurse" [ngModelOptions]="{ standalone: true }" optionLabel="label" optionValue="value" [filter]="true" appendTo="body" styleClass="w-100 h-44-select"></p-select>
+            <label for="ncAssign">Nurse</label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-5">
+          <p-floatlabel variant="on">
+            <input id="ncAssignNote" pInputText class="w-100" maxlength="500" [(ngModel)]="assignNote" [ngModelOptions]="{ standalone: true }" />
+            <label for="ncAssignNote">Note (optional)</label>
+          </p-floatlabel>
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="button" class="btn btn-secondary w-100 h-44-btn" [disabled]="assigning()" (click)="assignVitals()">Assign</button>
+        </div>
+      </div>
+    </form>
+    }
+  }
+
+  @if (tab() === 'services') {
+    @if (!canWrite()) {
+      <p class="text-muted small">You can view requests but not add services.</p>
+    } @else {
+    <p class="small text-muted mb-2"><i class="pi pi-receipt me-1" aria-hidden="true"></i>Billed automatically to the {{ billingTarget() }}, at the hospital's service prices. Laboratory and radiology services also reach their worklists.</p>
+    @if (catalogError()) { <div class="alert alert-danger py-2 small" role="alert">{{ catalogError() }}</div> }
+    @if (servicesError()) { <div class="alert alert-danger py-2 small" role="alert">{{ servicesError() }}</div> }
+    <div class="nc-groups mb-2" role="group" aria-label="Service category">
+      @for (g of groups; track g) {
+        <button type="button" class="btn btn-sm" [class.btn-primary]="group() === g" [class.btn-light]="group() !== g" (click)="setGroup(g)">{{ g }}</button>
+      }
+    </div>
+    <div class="row g-2 align-items-end mb-3">
+      <div class="col-12 col-md-7">
+        <p-floatlabel variant="on">
+          <p-select inputId="ncService" [options]="groupOptions()" [(ngModel)]="pick" optionLabel="label" optionValue="value" [filter]="true" appendTo="body" styleClass="w-100 h-44-select" emptyMessage="No services in this category"></p-select>
+          <label for="ncService">Service</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-6 col-md-2">
+        <p-floatlabel variant="on">
+          <input id="ncQty" pInputText class="w-100" type="number" min="1" max="99" [(ngModel)]="pickQty" />
+          <label for="ncQty">Qty</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-6 col-md-3">
+        <button type="button" class="btn btn-secondary w-100 h-44-btn" [disabled]="!pick" (click)="addToCart()"><i class="pi pi-plus" aria-hidden="true"></i> Add to list</button>
+      </div>
+    </div>
+
+    @if (cart().length) {
+      <div class="table-responsive">
+        <table class="table table-sm align-middle nc-table mb-2">
+          <thead><tr><th>Service</th><th>Category</th><th class="text-end">Price</th><th class="text-end">Qty</th><th class="text-end">Total</th><th></th></tr></thead>
+          <tbody>
+            @for (l of cart(); track l.service.id) {
+            <tr>
+              <td>{{ l.service.name }}</td><td>{{ l.service.category }}</td>
+              <td class="text-end">₹ {{ l.service.price | number: '1.2-2' }}</td><td class="text-end">{{ l.quantity }}</td>
+              <td class="text-end">₹ {{ l.service.price * l.quantity | number: '1.2-2' }}</td>
+              <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" (click)="removeFromCart(l.service.id)" [attr.aria-label]="'Remove ' + l.service.name"><i class="pi pi-trash" aria-hidden="true"></i></button></td>
+            </tr>
+            }
+          </tbody>
+          <tfoot><tr><th colspan="4" class="text-end">Total</th><th class="text-end">₹ {{ cartTotal() | number: '1.2-2' }}</th><th></th></tr></tfoot>
+        </table>
+      </div>
+      <p-floatlabel variant="on" class="d-block mb-3">
+        <input id="ncSvcNote" pInputText class="w-100" maxlength="500" [(ngModel)]="serviceNote" />
+        <label for="ncSvcNote">Note for the department (optional)</label>
+      </p-floatlabel>
+      <div class="d-flex justify-content-end">
+        <button type="button" class="btn btn-primary btn-action" [disabled]="savingServices()" (click)="saveServices()"><i class="pi pi-check" aria-hidden="true"></i><span>Add to patient &amp; bill</span></button>
+      </div>
+    } @else {
+      <p class="text-muted small mb-0">Choose services above and add them to the list.</p>
+    }
+    }
+  }
+
+  @if (tab() === 'activity') {
+    @if (activityError()) { <div class="alert alert-danger py-2 small" role="alert">{{ activityError() }}</div> }
+    <h3 class="h6">Recent vitals</h3>
+    @if (vitals().length) {
+      <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle nc-table mb-0">
+          <thead><tr><th>When</th><th>Nurse</th><th>Temp</th><th>Pulse</th><th>BP</th><th>Resp</th><th>SpO₂</th><th>Wt</th><th>Sugar</th></tr></thead>
+          <tbody>
+            @for (v of vitals(); track v.id) {
+            <tr>
+              <td>{{ v.recordedAtUtc | date: 'dd MMM, HH:mm' }}</td><td>{{ v.nurseName }}</td><td>{{ val(v.temperatureC) }}</td><td>{{ val(v.pulseRate) }}</td>
+              <td>{{ bp(v) }}</td><td>{{ val(v.respiratoryRate) }}</td><td>{{ val(v.spo2) }}</td><td>{{ val(v.weightKg) }}</td><td>{{ val(v.bloodSugar) }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="text-muted small">{{ activityLoading() ? 'Loading…' : 'No vitals recorded yet.' }}</p> }
+
+    <h3 class="h6">Services added by nursing</h3>
+    @if (requests().length) {
+      <div class="table-responsive">
+        <table class="table table-sm align-middle nc-table mb-0">
+          <thead><tr><th>When</th><th>Service</th><th class="text-end">Qty</th><th class="text-end">Total</th><th>Nurse</th><th>Department</th></tr></thead>
+          <tbody>
+            @for (r of requests(); track r.id) {
+            <tr>
+              <td>{{ r.createdAtUtc | date: 'dd MMM, HH:mm' }}</td><td>{{ r.serviceName }} <small class="text-muted">· {{ r.category }}</small></td>
+              <td class="text-end">{{ r.quantity }}</td><td class="text-end">₹ {{ r.total | number: '1.2-2' }}</td><td>{{ r.nurseName }}</td>
+              <td>
+                @for (o of r.orders; track o.orderNumber) { <span class="nc-chip" [class]="orderChip(o.status)">{{ o.department }}: {{ o.status }}</span> }
+                @if (!r.orders.length) { <span class="text-muted small">Billed</span> }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="text-muted small mb-0">{{ activityLoading() ? 'Loading…' : 'No services added yet.' }}</p> }
+  }
+</p-dialog>

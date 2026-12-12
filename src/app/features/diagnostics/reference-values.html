@@ -1,0 +1,120 @@
+@if (error()) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-center mb-4" role="alert">
+    <span>Failed to load the reference values: {{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Retry</button>
+  </div>
+}
+
+<hms-kpi-grid class="d-block mb-4" label="Reference value figures" [items]="kpis()" />
+
+<section class="card directory records-section shadow-sm mb-4" aria-label="Reference values">
+  <div class="dash-toolbar records-head">
+    <span class="dash-title">
+      <i class="pi pi-sliders-h" aria-hidden="true"></i> Reference Values
+      <span class="count-pill badge bg-light text-primary border ms-1">{{ labCount() + radiologyCount() }}</span>
+    </span>
+    <button type="button" class="btn btn-primary btn-action" (click)="create()"><i class="pi pi-plus" aria-hidden="true"></i><span>Create</span></button>
+  </div>
+  <p class="text-muted small mb-3">
+    @if (scope() === 'platform') {
+      The default tests, parameters, units and minimum / maximum values every hospital starts with. Hospitals can change their own copy.
+    } @else {
+      The tests, parameters, units and minimum / maximum values your laboratory and radiology use. Everything starts with the default list; change any test for your hospital,
+      or press Create to add your own. Prices are set under Services &amp; Categories.
+    }
+    {{ labCount() }} laboratory · {{ radiologyCount() }} radiology.
+  </p>
+
+  <hms-filter-bar [search]="search()" placeholder="Search by test or method..." searchLabel="Search reference values" [hasFilters]="!!search() || !!department()" [busy]="loading()"
+    [actions]="['reset', 'refresh']" (searchChange)="onSearch($event)" (reset)="search.set(''); department.set(''); page.set(1); load()" (refresh)="load()">
+    <div class="col-6 col-lg-3">
+      <p-select [options]="departmentOptions" [ngModel]="department()" (ngModelChange)="onDepartment($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by department"></p-select>
+    </div>
+  </hms-filter-bar>
+
+  <div class="card p-0 overflow-hidden border" [attr.aria-busy]="loading()">
+    <hms-data-table [columns]="columns" [rows]="items()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="[10, 25, 50]"
+      [loading]="loading()" noun="tests" label="Reference values table" [emptyMessage]="search() || department() ? 'No tests match the search.' : 'No tests yet. Press Create to add one.'" (page)="onPage($event)">
+      <ng-template hmsCell="name" let-t><b>{{ t.name }}</b>@if (t.method) { <small class="text-muted d-block">{{ t.method }}@if (t.sample) { · {{ t.sample }} }</small> }</ng-template>
+      <ng-template hmsCell="parameters" let-t>{{ summary(t) }}</ng-template>
+      <ng-template hmsCell="source" let-t>
+        <span class="rv-tag" [attr.data-source]="t.source">{{ t.source }}</span>
+      </ng-template>
+      <ng-template hmsCell="actions" let-t>
+        <div class="pt-btn-group">
+          <button type="button" class="pt-btn edit" title="Edit this test" aria-label="Edit test" (click)="edit(t)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span></button>
+          @if (scope() === 'platform' || t.source !== 'Default') {
+          <button type="button" class="pt-btn cancel" [title]="t.source === 'Edited' ? 'Reset to the default' : 'Delete this test'" aria-label="Remove test" (click)="remove(t)">
+            <i class="pi" [class.pi-undo]="t.source === 'Edited'" [class.pi-trash]="t.source !== 'Edited'" aria-hidden="true"></i><span class="pt-btn-text">{{ t.source === 'Edited' ? 'Reset' : 'Delete' }}</span>
+          </button>
+          }
+        </div>
+      </ng-template>
+    </hms-data-table>
+  </div>
+</section>
+
+<p-dialog [visible]="!!editing()" (visibleChange)="!$event && close()" [modal]="true" [draggable]="false" [header]="editing()?.id ? 'Edit Test' : 'Create Test'" [style]="{ width: '70rem', maxWidth: '97vw' }">
+  @if (editing(); as t) {
+  <div class="row g-3 mb-3 rv-top">
+    <div class="col-12 col-md-3">
+      <p-floatlabel variant="on"><p-select inputId="rvDept" [options]="departmentChoices" [(ngModel)]="t.department" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" [disabled]="!!t.id"></p-select><label for="rvDept">Department <span class="text-danger">*</span></label></p-floatlabel>
+    </div>
+    <div class="col-12 col-md-5">
+      <p-floatlabel variant="on"><input id="rvName" pInputText class="w-100" [(ngModel)]="t.name" maxlength="250"><label for="rvName">Test name <span class="text-danger">*</span></label></p-floatlabel>
+    </div>
+    <div class="col-12 col-md-4">
+      <p-floatlabel variant="on"><input id="rvCat" pInputText class="w-100" [(ngModel)]="t.category" maxlength="100"><label for="rvCat">Report heading (e.g. Clinical Pathology)</label></p-floatlabel>
+    </div>
+    <div class="col-12 col-md-5">
+      <p-floatlabel variant="on"><input id="rvMethod" pInputText class="w-100" [(ngModel)]="t.method" maxlength="200"><label for="rvMethod">Method</label></p-floatlabel>
+    </div>
+    <div class="col-12 col-md-4">
+      <p-floatlabel variant="on"><input id="rvSample" pInputText class="w-100" [(ngModel)]="t.sample" maxlength="200"><label for="rvSample">{{ t.department === 'Radiology' ? 'Study' : 'Sample type' }}</label></p-floatlabel>
+    </div>
+    <div class="col-12 col-md-3 d-flex align-items-center gap-2">
+      <p-toggleswitch [(ngModel)]="t.isActive" inputId="rvActive" ariaLabel="Active"></p-toggleswitch><label for="rvActive" class="mb-0">Active</label>
+    </div>
+  </div>
+
+  @if (t.department === 'Radiology') {
+    <p class="text-muted small mb-0">A radiology report has a findings box and an impression box, so no parameters are needed.</p>
+  } @else {
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <b>Parameters, units and reference values</b>
+      <button type="button" class="btn btn-sm btn-outline-primary" (click)="addParam()"><i class="pi pi-plus me-1" aria-hidden="true"></i>Add parameter</button>
+    </div>
+    @if (!t.parameters.length) { <p class="text-muted small">No parameters yet. Add one for each value the technician enters (for example Hemoglobin, g/dL, 13.0 to 17.0).</p> }
+    <div class="rv-params">
+      @for (p of t.parameters; track $index; let i = $index) {
+      <div class="rv-param">
+        <div class="rv-row">
+          <input pInputText class="rv-name" [(ngModel)]="p.name" placeholder="Parameter name" aria-label="Parameter name" maxlength="120">
+          <input pInputText class="rv-unit" [(ngModel)]="p.unit" placeholder="Unit" aria-label="Unit" maxlength="30">
+          <p-select [options]="typeOptions" [(ngModel)]="p.type" optionLabel="label" optionValue="value" appendTo="body" styleClass="rv-type" aria-label="Result type"></p-select>
+          <input pInputText class="rv-group" [(ngModel)]="p.group" placeholder="Heading (optional)" aria-label="Heading" maxlength="60">
+          <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove parameter" (click)="removeParam(i)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+        </div>
+        <div class="rv-row rv-range">
+          @if (p.type === 'number') {
+            <label>Minimum <p-inputnumber [(ngModel)]="p.low" [useGrouping]="false" [maxFractionDigits]="3" inputStyleClass="rv-num" placeholder="none"></p-inputnumber></label>
+            <label>Maximum <p-inputnumber [(ngModel)]="p.high" [useGrouping]="false" [maxFractionDigits]="3" inputStyleClass="rv-num" placeholder="none"></p-inputnumber></label>
+            <label>Female min <p-inputnumber [(ngModel)]="p.lowF" [useGrouping]="false" [maxFractionDigits]="3" inputStyleClass="rv-num" placeholder="same"></p-inputnumber></label>
+            <label>Female max <p-inputnumber [(ngModel)]="p.highF" [useGrouping]="false" [maxFractionDigits]="3" inputStyleClass="rv-num" placeholder="same"></p-inputnumber></label>
+          } @else {
+            <label>Normal answer <input pInputText [(ngModel)]="p.normal" placeholder="e.g. Negative" maxlength="60"></label>
+            <label>Choices (comma separated) <input pInputText [ngModel]="optionsText(p)" (ngModelChange)="setOptions(p, $event)" placeholder="e.g. Positive, Negative" maxlength="200"></label>
+            <label>Range shown <input pInputText [(ngModel)]="p.rangeText" placeholder="e.g. 0 - 4" maxlength="60"></label>
+          }
+        </div>
+      </div>
+      }
+    </div>
+  }
+  @if (formError()) { <small class="field-error text-danger d-block mt-2">{{ formError() }}</small> }
+  }
+  <ng-template #footer>
+    <button type="button" class="btn btn-action btn-cancel" (click)="close()"><i class="pi pi-times" aria-hidden="true"></i><span>Cancel</span></button>
+    <button type="button" class="btn btn-action btn-save" (click)="save()" [disabled]="saving()"><i class="pi pi-check" aria-hidden="true"></i><span>Save</span></button>
+  </ng-template>
+</p-dialog>

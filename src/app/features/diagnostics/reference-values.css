@@ -1,0 +1,14 @@
+.rv-tag { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bs-light, #f1f3f5); color: #495057; border: 1px solid #dee2e6; }
+.rv-tag[data-source='Edited'] { background: #fff4e0; color: #8a5a00; border-color: #f3d9a4; }
+.rv-tag[data-source='Custom'] { background: #e7f5ff; color: #0b5394; border-color: #b6dcf7; }
+.rv-params { display: grid; gap: .6rem; max-height: 46vh; overflow-y: auto; padding-right: .25rem; }
+.rv-param { border: 1px solid #e3e7ec; border-radius: 10px; padding: .6rem .7rem; background: #fff; }
+.rv-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.rv-row + .rv-row { margin-top: .5rem; }
+.rv-name { flex: 2 1 14rem; }
+.rv-unit { flex: 0 1 7rem; }
+.rv-group { flex: 1 1 11rem; }
+:host ::ng-deep .rv-type { min-width: 15rem; }
+.rv-range label { display: grid; gap: 2px; font-size: .75rem; color: #6c757d; min-width: 8rem; flex: 1 1 8rem; }
+:host ::ng-deep .rv-num { width: 100%; }
+.rv-top { padding-top: .7rem; }
