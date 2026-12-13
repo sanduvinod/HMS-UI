@@ -84,7 +84,7 @@ export class HospitalConfig {
   };
   roleAssignments: Record<string, {
     department: string;
-    module: string;
+    module?: string;
   }> = {
     'Administrator': { department: 'Administration', module: 'Settings' },
     'Receptionist': { department: 'Front office', module: 'Appointments' },
@@ -174,7 +174,7 @@ export class HospitalConfig {
 
   listAdded: (kind: 'departments' | 'roles' | 'categories', name: string, assignment?: {
     department: string;
-    module: string;
+    module?: string;
   }) => void = () => {};
   departmentModulesSaved: (department: string, modules: string[]) => void = () => {};
   referralAdded: (r: {

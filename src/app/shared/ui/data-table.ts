@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Directive, TemplateRef, contentChildren, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Directive, TemplateRef, computed, contentChildren, inject, input, model, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { Skeleton } from 'primeng/skeleton';
@@ -27,6 +27,9 @@ export class HmsCell {
              [currentPageReportTemplate]="'Showing {first} to {last} of {totalRecords} ' + noun()" [attr.aria-label]="label()" [rowTrackBy]="trackBy">
       <ng-template #header>
         <tr>
+          @if (selectable()) {
+            <th scope="col" class="col-select"><input type="checkbox" class="form-check-input" aria-label="Select all rows on this page" [checked]="allSelected()" [indeterminate]="someSelected() && !allSelected()" (change)="toggleAll($any($event.target).checked)" /></th>
+          }
           @if (numbered()) { <th class="col-index" scope="col">#</th> }
           @for (c of columns(); track c.field) {
             @if (c.sortable) { <th scope="col" [pSortableColumn]="c.field" [class]="c.cls ?? ''">{{ c.header }} <p-sort-icon [field]="c.field" /></th> }
@@ -36,7 +39,10 @@ export class HmsCell {
         </tr>
       </ng-template>
       <ng-template #body let-row let-i="rowIndex">
-        <tr>
+        <tr [class.row-selected]="selectable() && isSelected(row)">
+          @if (selectable()) {
+            <td class="col-select"><input type="checkbox" class="form-check-input" aria-label="Select this row" [checked]="isSelected(row)" (change)="toggle(row, $any($event.target).checked)" /></td>
+          }
           @if (numbered()) { <td class="col-index">{{ first() + i + 1 }}</td> }
           @for (c of columns(); track c.field) {
             <td [class]="c.cls ?? ''" [class.font-monospace]="c.mono" [class.text-end]="c.align === 'end'">
@@ -72,6 +78,10 @@ export class DataTable<T extends object = Record<string, unknown>> {
   readonly pageSize = input(25);
   readonly pageSizeOptions = input([10, 25, 50, 100]);
   readonly trackKey = input<string | null>(null);
+  /** Row checkboxes. `rowKey` names the field that identifies a row; `selected` holds the keys of the ticked rows and survives paging. */
+  readonly selectable = input(false);
+  readonly rowKey = input('id');
+  readonly selected = model<string[]>([]);
   readonly page = output<PageRequest>();
   readonly retry = output<void>();
 
@@ -79,8 +89,20 @@ export class DataTable<T extends object = Record<string, unknown>> {
   private readonly cells = contentChildren(HmsCell);
   protected readonly trackBy = (i: number, row: T) => (this.trackKey() ? (row as Record<string, unknown>)[this.trackKey()!] : i);
 
+  private keyOf(row: T): string { return String((row as Record<string, unknown>)[this.rowKey()] ?? ''); }
+  protected isSelected(row: T): boolean { return this.selected().includes(this.keyOf(row)); }
+  protected readonly allSelected = computed(() => this.rows().length > 0 && this.rows().every(r => this.selected().includes(this.keyOf(r))));
+  protected readonly someSelected = computed(() => this.rows().some(r => this.selected().includes(this.keyOf(r))));
+  protected toggle(row: T, on: boolean): void {
+    const k = this.keyOf(row);
+    this.selected.update(s => (on ? (s.includes(k) ? s : [...s, k]) : s.filter(x => x !== k)));
+  }
+  protected toggleAll(on: boolean): void {
+    const keys = this.rows().map(r => this.keyOf(r));
+    this.selected.update(s => (on ? [...new Set([...s, ...keys])] : s.filter(x => !keys.includes(x))));
+  }
   protected cell(name: string): TemplateRef<unknown> | undefined { return this.cells().find(c => c.name() === name)?.tpl; }
-  protected span(): number { return this.columns().length + (this.numbered() ? 1 : 0) + (this.cell('actions') ? 1 : 0); }
+  protected span(): number { return this.columns().length + (this.selectable() ? 1 : 0) + (this.numbered() ? 1 : 0) + (this.cell('actions') ? 1 : 0); }
   protected valueOf(row: T, field: string): unknown { const v = (row as Record<string, unknown>)[field]; return v === null || v === undefined || v === '' ? '—' : v; }
   protected onLazy(e: TableLazyLoadEvent): void {
     this.page.emit({ first: e.first ?? 0, rows: e.rows ?? this.pageSize(), sortField: typeof e.sortField === 'string' ? e.sortField : null, sortOrder: e.sortOrder === -1 ? -1 : 1 });

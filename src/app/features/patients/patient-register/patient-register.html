@@ -23,7 +23,7 @@
   <div class="identity-main">
     <span class="identity-avatar" aria-hidden="true">{{ initials(p.name) }}</span>
     <div class="identity-text">
-      <h2 class="identity-name">{{ p.name }}</h2>
+      <h2 class="identity-name">{{ p.title }} {{ p.name }}</h2>
       <div class="identity-meta">
         <span class="uhid-chip">{{ p.id }}</span>
         <span class="meta-chip"><i class="pi pi-calendar" aria-hidden="true"></i>{{ ageText(p) }}</span>
@@ -73,13 +73,23 @@
 
         <div class="row g-3">
 
-          <div class="col-12 col-md-4">
-            <p-floatlabel variant="on">
-              <input pInputText id="fullName" name="name" formControlName="name" maxlength="120" autocomplete="off"
-                class="w-100" [class.ng-invalid]="submitted && patientForm.controls.name.invalid"
-                [class.ng-dirty]="submitted" aria-required="true" />
-              <label for="fullName">{{ L.name }} <span class="text-danger">*</span></label>
-            </p-floatlabel>
+          <div class="col-12 col-md-5">
+            <p-inputgroup class="name-group">
+              <p-floatlabel variant="on" class="title-part">
+                <p-select inputId="title" formControlName="title" [options]="titleOptions" styleClass="w-100"
+                  (onChange)="onTitleChange()" [class.ng-invalid]="submitted && patientForm.controls.title.invalid"></p-select>
+                <label for="title">{{ L.title }} <span class="text-danger">*</span></label>
+              </p-floatlabel>
+              <p-floatlabel variant="on" class="name-part">
+                <input pInputText id="fullName" name="name" formControlName="name" maxlength="120" autocomplete="off"
+                  class="w-100" [class.ng-invalid]="submitted && patientForm.controls.name.invalid"
+                  [class.ng-dirty]="submitted" aria-required="true" />
+                <label for="fullName">{{ L.name }} <span class="text-danger">*</span></label>
+              </p-floatlabel>
+            </p-inputgroup>
+            @if (submitted && patientForm.controls.title.invalid) {
+            <small class="field-error text-danger d-block mt-1">{{ L.title }} is required.</small>
+            }
             @if (submitted && patientForm.controls.name.invalid) {
             <small class="field-error text-danger d-block mt-1">
               {{ patientForm.controls.name.value ? L.name + ' must be at least 2 characters.' : L.name + ' is required.' }}
@@ -87,7 +97,19 @@
             }
           </div>
 
-          <div class="col-12 col-sm-6 col-md-3">
+          <div class="col-6 col-md-2">
+            <p-floatlabel variant="on">
+              <p-select inputId="sex" formControlName="sex" [options]="genderOptions" optionLabel="label"
+                optionValue="value" styleClass="w-100"
+                [class.ng-invalid]="submitted && patientForm.controls.sex.invalid"></p-select>
+              <label for="sex">{{ L.sex }} <span class="text-danger">*</span></label>
+            </p-floatlabel>
+            @if (submitted && patientForm.controls.sex.invalid) {
+            <small class="field-error text-danger d-block mt-1">{{ L.sex }} is required.</small>
+            }
+          </div>
+
+          <div class="col-6 col-md-3">
             <p-floatlabel variant="on">
               <p-datepicker inputId="dob" formControlName="dob" dateFormat="yy-mm-dd" dataType="string"
                 [showIcon]="true" iconDisplay="input" [showClear]="true"
@@ -96,7 +118,7 @@
             </p-floatlabel>
           </div>
 
-          <div class="col-6 col-sm-3 col-md-2">
+          <div class="col-6 col-md-2">
             <p-floatlabel variant="on">
               <input pInputText id="age" formControlName="age" inputmode="numeric" maxlength="3" autocomplete="off"
                 class="w-100"
@@ -108,17 +130,6 @@
             }
           </div>
 
-          <div class="col-6 col-sm-3 col-md-3">
-            <p-floatlabel variant="on">
-              <p-select inputId="sex" formControlName="sex" [options]="genderOptions" optionLabel="label"
-                optionValue="value" styleClass="w-100"
-                [class.ng-invalid]="submitted && patientForm.controls.sex.invalid"></p-select>
-              <label for="sex">{{ L.sex }} <span class="text-danger">*</span></label>
-            </p-floatlabel>
-            @if (submitted && patientForm.controls.sex.invalid) {
-            <small class="field-error text-danger d-block mt-1">{{ L.sex }} is required.</small>
-            }
-          </div>
         </div>
 
       </section>
@@ -205,15 +216,6 @@
 
           <div class="col-12 col-md-4">
             <p-floatlabel variant="on">
-              <p-select inputId="referredBy" formControlName="referredBy" [options]="referralOptions"
-                optionLabel="label" optionValue="value" [filter]="true" filterBy="label" [showClear]="true"
-                styleClass="w-100"></p-select>
-              <label for="referredBy">{{ L.referredBy }}</label>
-            </p-floatlabel>
-          </div>
-
-          <div class="col-12 col-md-4">
-            <p-floatlabel variant="on">
               <p-select inputId="registration" formControlName="registration" [options]="registrationOptions()"
                 optionLabel="label" optionValue="value" [filter]="true" filterBy="name,phone" [showClear]="true" (onChange)="onRegistrationChange()"
                 emptyFilterMessage="No registration found" emptyMessage="No registrations available"
@@ -224,6 +226,37 @@
             <small class="text-muted d-block mt-1">{{ r.name }}@if (r.phone) { · {{ r.phone }} }</small>
             }
           </div>
+
+          @if (selectedRegistration; as r) {
+          <div class="col-12">
+            <div class="border rounded p-3 bg-light" aria-label="Referral doctor shares">
+              <div class="fw-semibold mb-2">{{ r.name }} — configured shares</div>
+              <div class="table-responsive">
+                <table class="table table-sm mb-3 align-middle">
+                  <thead><tr><th>Category</th><th class="text-end">OP doctor</th><th class="text-end">OP hospital</th><th class="text-end">IP doctor</th><th class="text-end">IP hospital</th></tr></thead>
+                  <tbody>
+                    @for (c of sharePreview(); track c.category) {
+                    <tr><td>{{ c.category }}</td><td class="text-end">{{ c.opDoctor }}%</td><td class="text-end">{{ c.opHospital }}%</td><td class="text-end">{{ c.ipDoctor }}%</td><td class="text-end">{{ c.ipHospital }}%</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (referralTotals(); as t) {
+              <div class="row g-2 text-center">
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Total referral amount</small><strong>{{ money(t.generatedAmount) }}</strong></div>
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Total received</small><strong>{{ money(t.receivedAmount) }}</strong></div>
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Doctor share earned</small><strong>{{ money(t.recipientAmount) }}</strong></div>
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Payable to doctor</small><strong>{{ money(t.outstandingAmount) }}</strong></div>
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Already paid</small><strong>{{ money(t.settledAmount) }}</strong></div>
+                <div class="col-6 col-md-2"><small class="text-muted d-block">Retained by hospital</small><strong>{{ money(t.hospitalAmount) }}</strong></div>
+              </div>
+              <small class="text-muted d-block mt-2">Running totals for all patients referred by this doctor. Shares apply to the money actually received on each bill.</small>
+              } @else if (totalsLoading()) {
+              <small class="text-muted"><i class="pi pi-spin pi-spinner me-1" aria-hidden="true"></i>Loading totals…</small>
+              }
+            </div>
+          </div>
+          }
 
           <div class="col-12 col-md-8">
             <p-floatlabel variant="on">

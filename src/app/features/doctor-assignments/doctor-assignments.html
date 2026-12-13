@@ -32,9 +32,10 @@
         <label for="fScope">Show</label>
       </p-floatlabel>
     </div>
-    <div class="col-12 col-lg-2 d-flex gap-2">
+    <div class="col-12 col-lg-auto d-flex gap-2">
       <button type="button" class="btn btn-action btn-cancel flex-fill" (click)="resetFilters()"><i class="pi pi-filter-slash" aria-hidden="true"></i><span>Reset</span></button>
       <button type="button" class="btn btn-action btn-cancel" [disabled]="loading()" (click)="load()" aria-label="Refresh"><i class="pi pi-refresh" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-outline-primary btn-action" (click)="exportCsv()" title="Export the rows on screen as CSV"><i class="pi pi-download" aria-hidden="true"></i><span>Export CSV</span></button>
     </div>
   </div>
 

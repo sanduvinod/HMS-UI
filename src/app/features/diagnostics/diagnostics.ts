@@ -1,3 +1,4 @@
+import { hasAction } from '../../shared/row-actions';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -13,8 +14,13 @@ import { ApiSession, errorMessage, ui } from '../../core/services/api-session';
 import { HospitalConfig } from '../../core/services/hospital-config';
 import { Column, DataTable, HmsCell, PageRequest } from '../../shared/ui/data-table';
 import { FilterBar } from '../../shared/ui/filter-bar';
-import { DiagnosticsApi, DxDepartment, DxOrder, DxResultLine, DxTransition } from './diagnostics-api';
+import { PickOrAdd } from '../../shared/pick-or-add/pick-or-add';
+import { exportToCsv } from '../../shared/export-csv';
+import { DiagnosticsApi, DxDepartment, DxOrder, DxProvider, DxResultLine, DxTransition } from './diagnostics-api';
+import { DiagnosticsDashboard } from './diagnostics-dashboard';
 import { printDiagnosticReport } from './diagnostic-report';
+import { BulkInvoiceButton } from '../../shared/bulk-invoice/bulk-invoice-button';
+import { BulkInvoiceResult } from '../../shared/bulk-invoice/bulk-invoice';
 
 type Tab = 'worklist' | 'external';
 type Dlg = { kind: 'collect' | 'external' | 'cancel'; order: DxOrder } | null;
@@ -38,7 +44,7 @@ export function flagOf(l: DxResultLine): string {
 @Component({
   selector: 'app-diagnostics',
   standalone: true,
-  imports: [FormsModule, DatePipe, Dialog, InputText, Textarea, FloatLabel, Select, DataTable, HmsCell, FilterBar],
+  imports: [FormsModule, DatePipe, Dialog, InputText, Textarea, FloatLabel, Select, DataTable, HmsCell, FilterBar, PickOrAdd, DiagnosticsDashboard, BulkInvoiceButton],
   templateUrl: './diagnostics.html',
   styleUrls: ['../patients/patient-view/patient-view.css', './diagnostics.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +57,16 @@ export class Diagnostics implements OnInit {
   readonly department: DxDepartment = inject(ActivatedRoute).snapshot.data['key'] === 'radiology' ? 'Radiology' : 'Laboratory';
 
   readonly tab = signal<Tab>('worklist');
+  /** Orders ticked for the bulk Invoice button. */
+  readonly pickedOrders = signal<string[]>([]);
+  readonly issueNote = signal('');
+  /** The server issued these reports: print them as one job in the hospital's report format, then show what was skipped. */
+  onIssued(r: BulkInvoiceResult): void {
+    this.pickedOrders.set([]);
+    this.issueNote.set(r.skipped.length ? `${r.issued.length} of ${r.requested} reports generated. Not generated: ${r.skipped.map(s => s.reason).join(' ')}` : `${r.issued.length} report${r.issued.length === 1 ? '' : 's'} generated.`);
+    if (r.issued.length) printDiagnosticReport(r.issued as unknown as DxOrder[], this.config.hospital, this.session.profile?.username ?? '');
+    this.load(true);
+  }
   readonly items = signal<DxOrder[]>([]);
   readonly total = signal(0);
   readonly counts = signal<Record<string, number>>({});
@@ -72,6 +88,11 @@ export class Diagnostics implements OnInit {
   readonly busy = signal(false);
   boxNumber = '';
   extLab = '';
+  extContact = '';
+  extPhone = '';
+  extAddress = '';
+  readonly providers = signal<DxProvider[]>([]);
+  readonly providerNames = computed(() => this.providers().map(p => p.name));
   extExpected = '';
   extNote = '';
   reason = '';
@@ -102,6 +123,7 @@ export class Diagnostics implements OnInit {
     { label: 'Report completed', value: 'Completed' }, { label: 'Cancelled', value: 'Cancelled' },
   ];
   readonly extOptions = [{ label: 'All', value: '' }, { label: 'Result pending', value: 'Awaited' }, { label: 'Result received', value: 'Received' }];
+  readonly has = hasAction;
   readonly roleOk = computed(() => this.session.can(this.department === 'Radiology' ? 'radiology.report' : 'lab.collect'));
   readonly canEnter = computed(() => this.session.can(this.department === 'Radiology' ? 'radiology.report' : 'lab.results'));
 
@@ -145,9 +167,19 @@ export class Diagnostics implements OnInit {
   statusClass(o: DxOrder): string { return o.status === 'ExternalSent' && o.externalReceivedAtUtc ? 'received' : o.status; }
 
   openDialog(kind: 'collect' | 'external' | 'cancel', o: DxOrder): void {
-    this.boxNumber = ''; this.extLab = ''; this.extExpected = ''; this.extNote = ''; this.reason = ''; this.dlgError.set('');
+    this.boxNumber = ''; this.extLab = ''; this.extContact = ''; this.extPhone = ''; this.extAddress = ''; this.extExpected = ''; this.extNote = ''; this.reason = ''; this.dlgError.set('');
     this.dialog.set({ kind, order: o });
+    if (kind === 'external') {
+      this.providers.set([]);
+      this.api.providers(this.department).subscribe({ next: r => { this.providers.set(r); ui.redraw(); }, error: e => { this.dlgError.set(errorMessage(e)); ui.redraw(); } });
+    }
   }
+  /** The registered provider whose name was chosen or typed; none means a new one is being added. */
+  picked(): DxProvider | undefined {
+    const n = this.extLab.trim().toLowerCase();
+    return n ? this.providers().find(p => p.name.toLowerCase() === n) : undefined;
+  }
+  isNewProvider(): boolean { return !!this.extLab.trim() && !this.picked(); }
   closeDialog(): void { this.dialog.set(null); }
 
   private send(o: DxOrder, body: DxTransition, done: string, after?: (r: DxOrder) => void): void {
@@ -166,12 +198,27 @@ export class Diagnostics implements OnInit {
       if (!this.boxNumber.trim()) { this.dlgError.set(`Enter the ${this.unitWord.toLowerCase()} to continue.`); return; }
       this.send(d.order, { to: 'Collected', boxNumber: this.boxNumber.trim() }, this.department === 'Radiology' ? 'Case registered' : 'Sample collected');
     } else if (d.kind === 'external') {
-      if (!this.extLab.trim()) { this.dlgError.set('Enter the name of the external laboratory or hospital.'); return; }
-      this.send(d.order, { to: 'ExternalSent', externalLabName: this.extLab.trim(), externalExpectedOn: this.extExpected || null, note: this.extNote.trim() || undefined }, 'Assigned to ' + this.extLab.trim());
+      const name = this.extLab.trim();
+      if (!name) { this.dlgError.set(`Select a registered ${this.extName.toLowerCase()}, or add a new one.`); return; }
+      const phone = this.extPhone.trim();
+      const existing = this.picked();
+      if (!existing && phone && !/^\+?[\d\s()-]{6,20}$/.test(phone)) { this.dlgError.set('Enter a valid phone number.'); return; }
+      const who: Partial<DxTransition> = existing
+        ? { externalProviderId: existing.id }
+        : { newProvider: { name, contactPerson: this.extContact.trim() || undefined, phone: phone || undefined, address: this.extAddress.trim() || undefined } };
+      this.send(d.order, { to: 'ExternalSent', ...who, externalExpectedOn: this.extExpected || null, note: this.extNote.trim() || undefined }, 'Assigned to ' + (existing?.name ?? name));
     } else {
       if (!this.reason.trim()) { this.dlgError.set('Enter a reason.'); return; }
       this.send(d.order, { to: 'Cancelled', reason: this.reason.trim() }, 'Order cancelled');
     }
+  }
+  exportCsv(): void {
+    const external = this.tab() === 'external';
+    exportToCsv(`${this.department.toLowerCase()}-${external ? 'external' : 'worklist'}.csv`, this.items().map((o, i) => ({
+      '#': this.firstRow() + i + 1, 'Order': o.orderNumber, 'Source': o.source, 'Priority': o.priority, 'Patient': o.patientName, 'UHID': o.uhid, 'Test': o.testName,
+      [this.unitWord]: o.boxNumber ?? '', 'Status': this.label(o), 'Doctor': o.doctorName ?? '', 'Ordered': o.createdAtUtc,
+      ...(external ? { [this.extName]: o.externalLabName ?? '', 'Sent': o.externalSentAtUtc ?? '', 'Expected': o.externalExpectedOn ?? '', 'Received': o.externalReceivedAtUtc ?? '' } : {}),
+    })));
   }
   externalReceived(o: DxOrder): void { this.send(o, { to: 'ExternalReceived' }, 'External result marked received'); }
   recall(o: DxOrder): void { this.send(o, { to: 'Recall' }, 'Brought back in-house'); }

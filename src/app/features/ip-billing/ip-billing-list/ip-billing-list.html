@@ -54,7 +54,10 @@
       IP Bills
       <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
     </span>
-    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <hms-bulk-invoice-button kind="admissions" backTo="/ip-billing" [ids]="picked()" (cleared)="picked.set([])" (issued)="onIssued()" />
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </span>
   </div>
 
   <hms-filter-bar [search]="search" placeholder="Search by admission, patient, bed or doctor..." searchLabel="Search IP bills" [hasFilters]="hasFilters"
@@ -76,14 +79,14 @@
   </hms-filter-bar>
 
   <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
-    <hms-data-table class="patient-table" [columns]="columns" [rows]="bills()" [lazy]="true" [numbered]="true"
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="bills()" [lazy]="true" [numbered]="true" [selectable]="true" rowKey="apiId" [(selected)]="picked"
       [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
       noun="bills" label="Bills table" [emptyMessage]="hasFilters ? 'No IP Bills Found. Try a different search or period.' : 'No IP Bills Found.'"
       (page)="onPage($event)">
       <ng-template hmsCell="number" let-b let-i="index">
         <div class="patient-cell">
               <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-home" aria-hidden="true"></i></span>
-              <span><button type="button" class="name-link text-nowrap" (click)="view(b)">{{ b.number }}</button><small class="text-muted d-block">{{ dateText(b.admittedAt) }}</small></span>
+              <span><button type="button" class="name-link text-nowrap" (click)="view(b)">{{ b.number }}</button><small class="text-muted d-block">{{ dateText(b.admittedAt) }}</small>@if (b.reportIssued) { <span class="badge bg-success">Report Issued</span> }</span>
             </div>
       </ng-template>
       <ng-template hmsCell="patient" let-b let-i="index">{{ b.patientName }}<small class="text-muted d-block">{{ b.patientUhid }}</small><small class="text-muted d-block">Bed {{ b.bed }}</small></ng-template>
@@ -94,23 +97,27 @@
       <ng-template hmsCell="c6" let-b let-i="index"><div class="d-flex flex-column align-items-start gap-1"><span class="status status-pill" [attr.data-status]="b.status">{{ b.status }}</span><span class="status status-pill" [attr.data-status]="b.stay">{{ b.stay }}</span></div></ng-template>
       <ng-template hmsCell="actions" let-b>
             <div class="pt-btn-group">
+              @if (has(b, 'view')) {
               <button type="button" class="pt-btn view" title="View bill" aria-label="View bill" (click)="view(b)">
                 <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
               </button>
+              }
+              @if (has(b, 'invoice')) {
               <button type="button" class="pt-btn invoice" title="Invoice" aria-label="Invoice" (click)="invoice(b)">
                 <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
               </button>
-              @if (canAddServices && b.stay === 'Admitted') {
+              }
+              @if (has(b, 'add_services')) {
               <button type="button" class="pt-btn services" title="Add services" aria-label="Add services" (click)="addServices(b)">
                 <i class="pi pi-plus-circle" aria-hidden="true"></i><span class="pt-btn-text">Services</span>
               </button>
               }
-              @if (canCollect && b.due > 0) {
+              @if (has(b, 'collect')) {
               <button type="button" class="pt-btn edit" title="Collect payment" aria-label="Collect payment" (click)="collect(b)">
                 <i class="pi pi-wallet" aria-hidden="true"></i><span class="pt-btn-text">Collect</span>
               </button>
               }
-              @if (canDischarge && b.stay === 'Admitted') {
+              @if (has(b, 'discharge')) {
               <button type="button" class="pt-btn edit" title="Discharge patient" aria-label="Discharge patient" (click)="discharge(b)">
                 <i class="pi pi-sign-out" aria-hidden="true"></i><span class="pt-btn-text">Discharge</span>
               </button>

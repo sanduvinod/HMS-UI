@@ -105,7 +105,7 @@ export class ApiInvoiceStore extends InvoiceStore {
   private fromDto(i: OpInvoiceDto): ApiInvoice {
     const visibleId = this.patients.visibleIdFor(i.patientId);
     const patient = this.patients.list().find(p => p.id === visibleId)
-      ?? { id: visibleId, name: i.patientName, dob: '', sex: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
+      ?? { id: visibleId, name: i.patientName, dob: '', sex: '', title: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
     return {
       apiId: i.id, number: i.invoiceNumber, issuedDay: localDayOf(i.invoiceDate), date: new Date(i.invoiceDate).toLocaleString('en-IN'),
       patient: { ...patient }, doctor: i.doctorName,

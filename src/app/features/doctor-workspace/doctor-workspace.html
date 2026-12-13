@@ -40,7 +40,7 @@
   </div>
 
   <hms-filter-bar [search]="search" placeholder="Search by patient, UHID or appointment number..." searchLabel="Search patients" [hasFilters]="hasFilters" [busy]="loading()"
-    [actions]="['reset', 'refresh']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="refresh()" />
+    [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="refresh()" (exportCsv)="exportCsv()" />
 
   <div class="card p-0 overflow-hidden border patient-table-card table-fit" [attr.aria-busy]="loading()">
     <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()" [pageSize]="pageSize"

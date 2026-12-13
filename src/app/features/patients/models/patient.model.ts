@@ -5,6 +5,7 @@ export interface Patient {
   name: string;
   dob: string;
   age?: number | null;
+  title: string;
   sex: string;
   phone: string;
   altPhone?: string;
@@ -16,7 +17,7 @@ export interface Patient {
   aadhaar?: string;
   email?: string;
   occupation?: string;
-  referredBy?: string;
+  registrationId?: string;
   registrationName?: string;
   registrationPhone?: string;
   postalCode?: string;
@@ -28,6 +29,7 @@ export interface PatientDto {
   fullName: string;
   dob: string | null;
   age: number | null;
+  title: string;
   gender: string;
   bloodGroup: string | null;
   phone: string;
@@ -35,7 +37,7 @@ export interface PatientDto {
   email: string | null;
   nationalId: string | null;
   occupation: string | null;
-  referredBy: string | null;
+  registrationId: string | null;
   registrationName: string | null;
   registrationPhone: string | null;
   addressLine1: string | null;
@@ -52,14 +54,15 @@ export interface CreatePatientRequest {
   fullName: string;
   dob?: string | null;
   age?: number | null;
-  gender: string;
+  title: string;
+  gender?: string | null;
   bloodGroup?: string | null;
   phone: string;
   alternatePhone?: string | null;
   email?: string | null;
   nationalId?: string | null;
   occupation?: string | null;
-  referredBy?: string | null;
+  registrationId?: string | null;
   registrationName?: string | null;
   registrationPhone?: string | null;
   addressLine1?: string | null;
@@ -74,14 +77,15 @@ export interface UpdatePatientRequest {
   dob?: string | null;
   age?: number | null;
   clearDob?: boolean;
-  gender: string;
+  title: string;
+  gender?: string | null;
   bloodGroup?: string | null;
   phone: string;
   alternatePhone?: string | null;
   email?: string | null;
   nationalId?: string | null;
   occupation?: string | null;
-  referredBy?: string | null;
+  registrationId?: string | null;
   registrationName?: string | null;
   registrationPhone?: string | null;
   addressLine1?: string | null;
@@ -122,7 +126,8 @@ export function patientFromDto(d: PatientDto): Patient {
     name: d.fullName,
     dob: d.dob || '',
     age: d.age ?? null,
-    sex: d.gender,
+    title: d.title || '',
+    sex: d.gender || '',
     phone: d.phone,
     altPhone: d.alternatePhone || '',
     city: d.city || '',
@@ -133,7 +138,7 @@ export function patientFromDto(d: PatientDto): Patient {
     aadhaar: d.nationalId || '',
     email: d.email || '',
     occupation: d.occupation || '',
-    referredBy: d.referredBy || '',
+    registrationId: d.registrationId || '',
     registrationName: d.registrationName || '',
     registrationPhone: d.registrationPhone || '',
     postalCode: d.postalCode || '',
@@ -149,13 +154,14 @@ export function patientToCreateRequest(p: Patient): CreatePatientRequest {
     fullName: p.name.trim(),
     dob: p.dob || null,
     age: p.dob ? null : (p.age ?? null),
-    gender: p.sex,
+    title: p.title,
+    gender: p.sex || null,
     phone: p.phone.replace(/\s/g, ''),
     alternatePhone: blank(p.altPhone)?.replace(/\s/g, '') ?? null,
     email: blank(p.email),
     nationalId: blank(p.aadhaar),
     occupation: blank(p.occupation),
-    referredBy: blank(p.referredBy),
+    registrationId: blank(p.registrationId),
     registrationName: blank(p.registrationName),
     registrationPhone: blank(p.registrationName ? p.registrationPhone : ''),
     addressLine1: blank(p.address),
@@ -171,14 +177,15 @@ export function patientToUpdateRequest(p: Patient): UpdatePatientRequest {
     fullName: p.name.trim(),
     dob: p.dob || null,
     age: p.dob ? null : (p.age ?? null),
-    gender: p.sex,
+    title: p.title,
+    gender: p.sex || null,
     clearDob: !p.dob,
     phone: p.phone.replace(/\s/g, ''),
     alternatePhone: blank(p.altPhone)?.replace(/\s/g, '') ?? null,
     email: blank(p.email),
     nationalId: blank(p.aadhaar),
     occupation: blank(p.occupation),
-    referredBy: blank(p.referredBy),
+    registrationId: blank(p.registrationId),
     registrationName: blank(p.registrationName),
     registrationPhone: blank(p.registrationName ? p.registrationPhone : ''),
     addressLine1: blank(p.address),

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { titledName } from '../patient-titles';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -130,7 +131,7 @@ export class PatientList implements OnInit {
     { label: 'Registered', value: this.periodCount(), caption: this.periodText(), icon: 'pi-user-plus' },
     { label: 'Current View', value: this.totalRecords(), caption: 'Patients Matching', icon: 'pi-search' },
     {
-      label: `${PATIENT_LABELS.sex} split`, value: null, icon: 'pi-users',
+      label: 'Gender split', value: null, icon: 'pi-users',
       parts: [
         { label: 'Female', value: this.female(), tone: 'female' as const },
         { label: 'Male', value: this.male(), tone: 'male' as const },
@@ -143,7 +144,6 @@ export class PatientList implements OnInit {
     { field: 'name', header: PATIENT_LABELS.name, sortable: true },
     { field: 'id', header: PATIENT_LABELS.uhid, sortable: true },
     { field: 'age', header: PATIENT_LABELS.age },
-    { field: 'sex', header: PATIENT_LABELS.sex },
     { field: 'phone', header: PATIENT_LABELS.phone, sortable: true, mono: true },
     { field: 'city', header: PATIENT_LABELS.city, sortable: true },
     { field: 'registered', header: PATIENT_LABELS.registered, sortable: true },
@@ -243,6 +243,8 @@ export class PatientList implements OnInit {
     this.store.dispatch(PatientActions.refreshPatients());
   }
 
+  readonly titledName = titledName;
+
   initials(name: string): string {
     return name.split(' ').filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase();
   }
@@ -267,8 +269,9 @@ export class PatientList implements OnInit {
       this.patients().map((p, i) => ({
         '#': this.firstRow() + i + 1,
         [PATIENT_LABELS.uhid]: p.id,
-        [PATIENT_LABELS.name]: p.name,
+        [PATIENT_LABELS.name]: titledName(p),
         [PATIENT_LABELS.age]: ageYears(p) ?? '',
+        [PATIENT_LABELS.title]: p.title,
         [PATIENT_LABELS.sex]: p.sex,
         [PATIENT_LABELS.phone]: p.phone,
         [PATIENT_LABELS.city]: p.city || '—',

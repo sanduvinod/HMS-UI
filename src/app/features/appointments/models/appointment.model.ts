@@ -16,6 +16,7 @@ export interface AppointmentDto {
   consultationFee: number;
   paymentReceived: boolean;
   invoiceId?: string | null;
+  allowedActions?: string[];
   paymentMode: string;
   paymentReference: string | null;
   status: string;
@@ -47,6 +48,8 @@ export interface AppointmentRow {
   paymentReceived: boolean;
   /** The OP invoice this visit was billed on, once billed. */
   invoiceId: string | null;
+  /** Buttons the API offers for this row. */
+  allowedActions: string[];
   status: AppointmentStatus;
   createdAtUtc: string;
   history: AppointmentHistoryLine[];
@@ -126,6 +129,7 @@ export function appointmentFromDto(a: AppointmentDto): AppointmentRow {
     paymentReference: a.paymentReference ?? null,
     paymentReceived: a.paymentReceived,
     invoiceId: a.invoiceId ?? null,
+    allowedActions: a.allowedActions ?? [],
     status: (known.includes(a.status as AppointmentStatus) ? a.status : 'Booked') as AppointmentStatus,
     createdAtUtc: a.createdAtUtc,
     history: parseHistory(a.notes),

@@ -1,11 +1,12 @@
 import { ApiSession, errorMessage, ui } from '../../core/services/api-session';
 import { HospitalDetails, HospitalConfig } from '../../core/services/hospital-config';
+import type { ReferralShares } from './store/settings.model';
 
 export interface HospitalListsDto {
   departments: { name: string; modules: string[] }[];
   jobRoles: { name: string; department: string | null; module: string | null }[];
   categories: string[];
-  referrals: { id: string; name: string; phone: string; kind: 'Amount' | 'Percentage'; value: number; notes: string }[];
+  referrals: (ReferralShares & { id: string; name: string; phone: string; kind: 'Amount' | 'Percentage'; value: number; notes: string })[];
   modules: string[];
 }
 export interface HospitalProfileDto {
@@ -70,7 +71,7 @@ export function applyHospitalLists(c: HospitalConfig, l: HospitalListsDto) {
   c.departments = l.departments.map(d => d.name);
   c.departmentModules = Object.fromEntries(l.departments.filter(d => d.modules.length).map(d => [d.name, d.modules.slice()]));
   c.roles = l.jobRoles.map(r => r.name);
-  c.roleAssignments = Object.fromEntries(l.jobRoles.filter(r => r.department && r.module).map(r => [r.name, { department: r.department!, module: r.module! }]));
+  c.roleAssignments = Object.fromEntries(l.jobRoles.filter(r => r.department).map(r => [r.name, { department: r.department!, module: r.module ?? undefined }]));
   c.categories = l.categories.slice();
   c.referrals = l.referrals.map(r => ({ name: r.name, phone: r.phone, kind: r.kind, value: r.value, notes: r.notes }));
   if (l.modules.length) c.navigationModules = l.modules.slice();

@@ -1,0 +1,4 @@
+.invoice-sheet { page-break-after: always; break-after: page; }
+.invoice-sheet:last-of-type { page-break-after: auto; break-after: auto; }
+.bulk-note { max-width: 56rem; margin: 0 auto 1rem; }
+@media print { .bulk-note { display: none; } }

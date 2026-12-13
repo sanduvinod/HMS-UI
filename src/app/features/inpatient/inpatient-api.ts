@@ -88,7 +88,7 @@ export class ApiInpatientStore extends InpatientStore {
   private fromDto(a: AdmissionDto): Admission {
     const visibleId = this.patients.visibleIdFor(a.patientId);
     const patient = this.patients.list().find(p => p.id === visibleId)
-      ?? { id: a.patientUhid || visibleId, name: a.patientName, dob: '', sex: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
+      ?? { id: a.patientUhid || visibleId, name: a.patientName, dob: '', sex: '', title: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
     const due = Math.round(a.balanceDue * 100);
     const final = a.status === 'Discharged' ? {
       total: Math.round(a.netTotal * 100), paid: Math.round(a.advancePaid * 100), due: Math.max(due, 0), refund: Math.max(-due, 0),

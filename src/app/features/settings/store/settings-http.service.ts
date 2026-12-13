@@ -55,7 +55,7 @@ export class SettingsHttpService {
     const body = { name: f.name, description: f.description || null, isActive: f.isActive, permissions: f.permissions, version: id ? f.version : null };
     return dept$.pipe(
       switchMap((): Observable<unknown> => (id ? this.http.put(`${this.api}/access/roles/${id}`, body) : this.http.post(`${this.api}/access/roles`, body))),
-      switchMap((): Observable<unknown> => (f.department ? this.http.post(`${this.api}/settings/job-roles`, { name: f.name, department: f.department, module: f.module }) : of(null))),
+      switchMap((): Observable<unknown> => (f.department ? this.http.post(`${this.api}/settings/job-roles`, { name: f.name, department: f.department }) : of(null))),
       fail()
     );
   }

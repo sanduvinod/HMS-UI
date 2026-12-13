@@ -209,7 +209,10 @@
   <section class="card directory records-section shadow-sm mb-4">
       <div class="dash-toolbar records-head">
         <span class="dash-title"><i class="pi pi-receipt" aria-hidden="true"></i> Sales &amp; Returns <span class="count-pill badge bg-light text-primary border ms-2">{{salesState().salesTotal}}</span></span>
-        <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+        <span class="d-inline-flex align-items-center gap-2">
+          <hms-bulk-invoice-button kind="pharmacy-sales" backTo="/pharmacy" [ids]="pickedSales()" (cleared)="pickedSales.set([])" (issued)="onSalesIssued()" />
+          <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+        </span>
       </div>
 
       <hms-filter-bar [search]="salesSearch" placeholder="Search invoice, patient or prescription..." searchLabel="Search sales"
@@ -224,12 +227,12 @@
       </hms-filter-bar>
 
     <div class="card p-0 overflow-hidden border mb-3" [attr.aria-busy]="salesState().salesLoading">
-      <hms-data-table [columns]="salesColumns" [rows]="salesState().sales" [lazy]="true" [numbered]="true" [total]="salesState().salesTotal"
+      <hms-data-table [columns]="salesColumns" [rows]="salesState().sales" [lazy]="true" [numbered]="true" [selectable]="true" rowKey="id" [(selected)]="pickedSales" [total]="salesState().salesTotal"
         [first]="(salesState().salesFilters.page - 1) * salesState().salesFilters.pageSize" [pageSize]="salesState().salesFilters.pageSize" [pageSizeOptions]="[10, 25, 50, 100]"
         [loading]="salesState().salesLoading" noun="sales" label="Sales and returns table"
         [emptyMessage]="salesSearch || salesState().salesFilters.saleType ? 'No sales match. Try a different search or clear the filters.' : 'No sales yet. Start a dispensing bill to record the first sale.'"
         (page)="onSalesPage($event)">
-        <ng-template hmsCell="saleNumber" let-s><span class="record-id">{{ s.saleNumber }}</span></ng-template>
+        <ng-template hmsCell="saleNumber" let-s><span class="record-id">{{ s.saleNumber }}</span>@if (s["reportIssued"]) { <span class="badge bg-success ms-2">Report Issued</span> }</ng-template>
         <ng-template hmsCell="patientName" let-s><b>{{ s.patientName }}</b></ng-template>
         <ng-template hmsCell="saleType" let-s><span class="badge bg-light text-primary border">{{ s.saleType || 'Walk-in' }}</span>@if (s.admissionNumber) { <small class="text-muted"> {{ s.admissionNumber }}</small> }</ng-template>
         <ng-template hmsCell="total" let-s><span class="number">{{ rupees(s.total) }}</span></ng-template>
@@ -237,7 +240,9 @@
         <ng-template hmsCell="returns" let-s>{{ s.returns.length }}</ng-template>
         <ng-template hmsCell="actions" let-s>
           <div class="pt-btn-group">
+            @if (has(s, 'view')) {
             <button type="button" class="pt-btn view" (click)="openServerSale(s)" title="View invoice" aria-label="View sale"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+            }
           </div>
         </ng-template>
       </hms-data-table>

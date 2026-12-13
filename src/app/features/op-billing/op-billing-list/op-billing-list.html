@@ -54,7 +54,10 @@
       OP Invoices
       <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
     </span>
-    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <hms-bulk-invoice-button kind="op-invoices" backTo="/op-billing" [ids]="picked()" (cleared)="picked.set([])" (issued)="onIssued()" />
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </span>
   </div>
 
   <hms-filter-bar [search]="search" placeholder="Search by invoice, patient or doctor..." searchLabel="Search OP invoices" [hasFilters]="hasFilters"
@@ -69,14 +72,14 @@
   </hms-filter-bar>
 
   <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
-    <hms-data-table class="patient-table" [columns]="columns" [rows]="invoices()" [lazy]="true" [numbered]="true"
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="invoices()" [lazy]="true" [numbered]="true" [selectable]="true" rowKey="apiId" [(selected)]="picked"
       [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
       noun="invoices" label="Invoices table" [emptyMessage]="hasFilters ? 'No OP Invoices Found. Try a different search or period.' : 'No OP Invoices Found.'"
       (page)="onPage($event)">
       <ng-template hmsCell="number" let-d let-i="index">
         <div class="patient-cell">
               <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2"><i class="pi pi-receipt" aria-hidden="true"></i></span>
-              <span><button type="button" class="name-link text-nowrap" (click)="view(d)">{{ d.number }}</button><small class="text-muted cell-sub"><span class="sep"> · </span>{{ dateText(d.date) }}</small></span>
+              <span><button type="button" class="name-link text-nowrap" (click)="view(d)">{{ d.number }}</button><small class="text-muted cell-sub"><span class="sep"> · </span>{{ dateText(d.date) }}</small>@if (d.reportIssued) { <span class="badge bg-success ms-2">Report Issued</span> }</span>
             </div>
       </ng-template>
       <ng-template hmsCell="patient" let-d let-i="index">{{ d.patientName }}</ng-template>
@@ -87,18 +90,22 @@
       <ng-template hmsCell="status" let-d let-i="index"><span class="status status-pill" [attr.data-status]="d.status">{{ d.status }}</span></ng-template>
       <ng-template hmsCell="actions" let-d>
             <div class="pt-btn-group">
+              @if (has(d, 'view')) {
               <button type="button" class="pt-btn view" title="View invoice" aria-label="View invoice" (click)="view(d)">
                 <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
               </button>
+              }
+              @if (has(d, 'invoice')) {
               <button type="button" class="pt-btn invoice" title="Invoice" aria-label="Invoice" (click)="invoice(d)">
                 <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
               </button>
-              @if (canAddServices) {
+              }
+              @if (has(d, 'add_services')) {
               <button type="button" class="pt-btn services" title="Add services" aria-label="Add services" (click)="addServices(d)">
                 <i class="pi pi-plus-circle" aria-hidden="true"></i><span class="pt-btn-text">Services</span>
               </button>
               }
-              @if (canCollect && d.due > 0) {
+              @if (has(d, 'collect')) {
               <button type="button" class="pt-btn edit" title="Collect payment" aria-label="Collect payment" (click)="collect(d)">
                 <i class="pi pi-wallet" aria-hidden="true"></i><span class="pt-btn-text">Collect</span>
               </button>

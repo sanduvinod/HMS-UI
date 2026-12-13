@@ -1,0 +1,71 @@
+<div class="inv-toolbar no-print">
+  <button type="button" class="btn btn-action btn-back" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+  @if (sheets().length) {
+  <button type="button" class="btn btn-action btn-save" (click)="print()"><i class="pi pi-print" aria-hidden="true"></i><span>Print / Save PDF ({{ sheets().length }})</span></button>
+  }
+</div>
+
+@if (!batch()) {
+<div class="alert alert-info bulk-note" role="status">No invoices to show. Tick the records on a list and press Invoice.</div>
+} @else {
+<div class="bulk-note">
+  <div class="alert alert-success mb-2" role="status">{{ sheets().length }} of {{ batch()!.result.requested }} invoice{{ batch()!.result.requested === 1 ? '' : 's' }} generated. Report Issued is now recorded for them.</div>
+  @if (skipped().length) {
+  <div class="alert alert-warning" role="alert">
+    <strong>{{ skipped().length }} not generated</strong>
+    <ul class="mb-0">@for (s of skipped(); track s.id) { <li>{{ s.reason }}</li> }</ul>
+  </div>
+  }
+</div>
+
+@for (s of sheets(); track $index) {
+<article class="invoice-sheet" [attr.aria-label]="s.title">
+  <header class="inv-head">
+    <div class="inv-brand">
+      @if (logo.src) { <img class="inv-logo" [src]="logo.src" alt="Hospital logo" /> }
+      <div>
+        <h1 class="inv-hospital">{{ hospital().name || 'Hospital' }}</h1>
+        @if (hospital().address) { <div class="inv-line">{{ hospital().address }}</div> }
+        @if (hospital().phone) { <div class="inv-line">Phone: {{ hospital().phone }}</div> }
+      </div>
+    </div>
+    <div class="inv-title">
+      <h2>{{ s.title }}</h2>
+      <div><span>No.</span> <b>{{ s.number }}</b></div>
+      <div><span>Date</span> <b>{{ s.date }}</b></div>
+    </div>
+  </header>
+
+  <section class="inv-parties">
+    <div>
+      <h3>Billed to</h3>
+      <b>{{ s.party }}</b>
+      @for (l of s.partyLines; track $index) { @if (l) { <div>{{ l }}</div> } }
+    </div>
+  </section>
+
+  @if (s.head.length) {
+  <table class="inv-table">
+    <thead><tr>@for (h of s.head; track $index) { <th [class.num]="$index >= 3">{{ h }}</th> }</tr></thead>
+    <tbody>
+      @for (r of s.rows; track $index) {
+      <tr>@for (c of r; track $index) { <td [class.num]="$index >= 3">@if (isNum(c) && $index >= 3 && $index !== 4) { ₹ {{ c | number:'1.2-2' }} } @else { {{ c }} }</td> }</tr>
+      }
+    </tbody>
+  </table>
+  <section class="inv-totals">
+    @for (t of s.totals; track t.label) { <div [class.grand]="t.grand"><span>{{ t.label }}</span><b>{{ t.value < 0 ? '− ' : '' }}₹ {{ (t.value < 0 ? -t.value : t.value) | number:'1.2-2' }}</b></div> }
+  </section>
+  }
+
+  @if (s.results; as rs) {
+  <table class="inv-table">
+    <thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead>
+    <tbody>@for (r of rs; track $index) { <tr><td>{{ r.name }}</td><td>{{ r.value }}</td><td>{{ r.unit }}</td><td>{{ r.range }}</td><td>{{ r.flag }}</td></tr> }</tbody>
+  </table>
+  }
+
+  @for (n of s.notes; track $index) { @if (n) { <p class="inv-line mt-2">{{ n }}</p> } }
+</article>
+}
+}

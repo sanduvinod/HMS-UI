@@ -2116,3 +2116,15 @@ dialog.hms-confirm::backdrop { background: rgb(15 23 42 / .55); }
 .hms-confirm-message { margin: 0; font-size: var(--fs-md); line-height: 1.6; color: var(--ink-2, var(--muted)); }
 .hms-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 @media (max-width: 639.98px) { .hms-confirm-actions .btn { flex: 1; } }
+
+/* Title picker and patient name share one field, like the +91 prefix and the phone number. */
+.name-group { display: flex; width: 100%; }
+.name-group .title-part { flex: 0 0 5.25rem; min-width: 0; }
+.name-group .title-part .p-select-label { padding-left: 0.6rem; padding-right: 0.2rem; }
+.name-group .title-part .p-select-dropdown { width: 1.75rem; }
+.name-group .name-part { flex: 1 1 auto; min-width: 0; }
+.name-group .title-part .p-select { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.name-group input.p-inputtext { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; margin-left: -1px; }
+.name-group:focus-within .p-select,
+.name-group:focus-within input.p-inputtext { position: relative; z-index: 1; }
+@media (max-width: 480px) { .name-group .title-part { flex-basis: 5rem; } }

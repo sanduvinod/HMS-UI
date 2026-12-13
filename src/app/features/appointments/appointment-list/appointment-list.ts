@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +13,8 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { ApiSession } from '../../../core/services/api-session';
 import { HospitalConfig, localDay } from '../../../core/services/hospital-config';
 import { Column, DataTable, HmsCell, PageRequest } from '../../../shared/ui/data-table';
+import { hasAction } from '../../../shared/row-actions';
+import { BulkInvoiceButton } from '../../../shared/bulk-invoice/bulk-invoice-button';
 import { FilterBar } from '../../../shared/ui/filter-bar';
 import { Kpi, KpiGrid } from '../../../shared/ui/kpi-grid';
 import { StateBlock } from '../../../shared/ui/state-block';
@@ -38,7 +40,7 @@ import {
 @Component({
   selector: 'app-appointment-list',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, DataTable, HmsCell, FilterBar, KpiGrid, StateBlock, StatusBadge, Select, SelectButton, DatePicker, Textarea, FloatLabel],
+  imports: [BulkInvoiceButton, FormsModule, DecimalPipe, DataTable, HmsCell, FilterBar, KpiGrid, StateBlock, StatusBadge, Select, SelectButton, DatePicker, Textarea, FloatLabel],
   templateUrl: './appointment-list.html',
   styleUrls: ['./appointment-list.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,7 +57,19 @@ export class AppointmentList implements OnInit {
   readonly today = localDay();
   readonly todayDate = new Date();
 
+  readonly has = hasAction;
   readonly rows = this.store.selectSignal(selectAppointments);
+  /** Appointments ticked for the bulk Invoice button. */
+  readonly picked = signal<string[]>([]);
+  /** The OP invoices of the ticked appointments; an appointment that has not been billed has none yet. */
+  readonly pickedInvoiceIds = computed(() => {
+    const ticked = this.picked();
+    return this.rows().filter(a => ticked.includes(a.apiId!) && a.invoiceId).map(a => a.invoiceId as string);
+  });
+  readonly unbilledPicked = computed(() => this.picked().length - this.pickedInvoiceIds().length);
+  /** Opens the OPD papers of every ticked appointment (the paper itself says which ones are not completed yet). */
+  opdSelected(): void { void this.router.navigate(['/appointments/opd-paper'], { queryParams: { ids: this.picked().join(',') } }); }
+  onIssued(): void { this.picked.set([]); this.refresh(); }
   readonly totalRecords = this.store.selectSignal(selectAppointmentTotal);
   readonly totalAll = this.store.selectSignal(selectAppointmentTotalAll);
   readonly periodCount = this.store.selectSignal(selectAppointmentPeriodCount);
@@ -237,6 +251,8 @@ export class AppointmentList implements OnInit {
   get canBill() { return this.api.can('billing.create'); }
   get canOpenInvoice() { return this.api.can('billing.read'); }
   bill(a: AppointmentRow): void { void this.router.navigate(['/op-billing/new'], { queryParams: { appointment: a.apiId } }); }
+  get canOpenOpd() { return this.api.can('appointments.read'); }
+  opd(a: AppointmentRow): void { void this.router.navigate(['/appointments', a.apiId, 'opd-paper']); }
   invoice(a: AppointmentRow): void { if (a.invoiceId) void this.router.navigate(['/op-billing', a.invoiceId, 'view']); }
   billable(a: AppointmentRow): boolean { return !a.invoiceId && a.status !== 'Cancelled' && a.status !== 'No Show'; }
   view(a: AppointmentRow): void { void this.router.navigate(['/appointments', a.apiId, 'view']); }

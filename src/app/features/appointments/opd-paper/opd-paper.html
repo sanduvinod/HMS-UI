@@ -1,0 +1,83 @@
+<div class="opd-toolbar no-print">
+  <button type="button" class="btn btn-action btn-back" (click)="back()"><i class="pi pi-arrow-left" aria-hidden="true"></i><span>Back</span></button>
+  @if (papers().length) {
+  <button type="button" class="btn btn-action btn-save" (click)="print()"><i class="pi pi-print" aria-hidden="true"></i><span>Print{{ papers().length > 1 ? ' (' + papers().length + ')' : '' }}</span></button>
+  }
+</div>
+
+@if (loading()) {
+<p-skeleton width="100%" height="24rem" />
+} @else if (error()) {
+<div class="alert alert-danger" role="alert"><strong>The OPD paper could not be loaded:</strong> {{ error() }}</div>
+} @else {
+@if (skipped().length) {
+<div class="alert alert-warning no-print" role="alert"><strong>Some appointments were left out</strong><ul class="mb-0">@for (m of skipped(); track m) { <li>{{ m }}</li> }</ul></div>
+}
+@for (p of papers(); track p.appointmentId) {
+<article class="opd-sheet" aria-label="OPD consultation paper">
+  <div class="opd-top"><span>{{ printedAt }}</span><span>OPD Consultation Paper</span></div>
+
+  <header class="opd-hospital">
+    @if (logo.src) { <img class="opd-logo" [src]="logo.src" alt="Hospital logo" /> }
+    <div>
+      <h1>{{ hospital().name || 'Hospital' }}</h1>
+      @if (hospital().address) { <div>{{ hospital().address }}</div> }
+      @if (hospital().phone) { <div>Phone: {{ hospital().phone }}</div> }
+    </div>
+  </header>
+
+  <section class="opd-doctor">
+    <div class="opd-doctor-name">{{ p.doctorName }}</div>
+    @if (p.doctorQualification) { <div>{{ p.doctorQualification }}</div> }
+    @if (p.doctorSpecialization) { <div>{{ p.doctorSpecialization }}</div> }
+    <div>Reg No: {{ p.doctorRegistrationNo }}</div>
+  </section>
+
+  <h2 class="opd-title">OUT PATIENT PRESCRIPTION</h2>
+
+  <table class="opd-grid">
+    <tbody>
+      <tr><td>Reg. No: {{ p.uhid }}</td><td>Date/Time : {{ visitAt(p) }}</td></tr>
+      <tr><td>Patient's Name: {{ p.patientName }}</td><td>Age/Gender: {{ ageGender(p) }}</td></tr>
+      <tr><td colspan="2">Contact No. : {{ p.phone }}</td></tr>
+      <tr><td colspan="2">Address: {{ p.address }}</td></tr>
+    </tbody>
+  </table>
+
+  <section class="opd-vitals">
+    <div>Temp: {{ p.vitals.temperatureC != null ? p.vitals.temperatureC + ' °C' : '' }}</div>
+    <div>Pulse: {{ p.vitals.pulse != null ? p.vitals.pulse + ' /min' : '' }}</div>
+    <div>BP : {{ bp(p) }}</div>
+    <div>SPO2: {{ p.vitals.spo2 != null ? p.vitals.spo2 + ' %' : '' }}</div>
+    <div>Height: {{ p.vitals.heightCm != null ? p.vitals.heightCm + ' cm' : '' }}</div>
+    <div>Weight: {{ p.vitals.weightKg != null ? p.vitals.weightKg + ' kg' : '' }}</div>
+  </section>
+
+  @if (p.chiefComplaint || p.diagnosis) {
+  <section class="opd-notes">
+    @if (p.chiefComplaint) { <div><b>Complaint:</b> {{ p.chiefComplaint }}</div> }
+    @if (p.diagnosis) { <div><b>Diagnosis:</b> {{ p.diagnosis }}</div> }
+  </section>
+  }
+
+  @if (p.medicines.length) {
+  <table class="opd-meds">
+    <thead><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Route</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
+    <tbody>
+      @for (m of p.medicines; track $index) {
+      <tr><td>{{ $index + 1 }}</td><td>{{ m.name }}</td><td>{{ m.dose }}</td><td>{{ m.route }}</td><td>{{ m.frequency }}</td><td>{{ m.duration }}</td><td>{{ m.instructions }}</td></tr>
+      }
+    </tbody>
+  </table>
+  }
+
+  @if (p.advice || p.followUpDate) {
+  <section class="opd-notes">
+    @if (p.advice) { <div><b>Advice:</b> {{ p.advice }}</div> }
+    @if (p.followUpDate) { <div><b>Follow-up:</b> {{ p.followUpDate }}</div> }
+  </section>
+  }
+
+</article>
+}
+}

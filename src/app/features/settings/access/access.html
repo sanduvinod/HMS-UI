@@ -59,7 +59,7 @@
           <span><b>{{ r.name }}</b>@if (r.isSystem) { <span class="badge bg-primary ms-1">Admin</span> } <small class="text-muted">{{ r.description || 'No description' }}</small></span>
         </div>
       </ng-template>
-      <ng-template hmsCell="department" let-r>@if (r.department) { <span class="dept-chip">{{ r.department }}</span>@if (r.module) { <small class="text-muted"> Opens {{ r.module }}</small> } } @else { <span class="text-muted">All / any</span> }</ng-template>
+      <ng-template hmsCell="department" let-r>@if (r.department) { <span class="dept-chip">{{ r.department }}</span> } @else { <span class="text-muted">All / any</span> }</ng-template>
       <ng-template hmsCell="permissions" let-r>{{ r.permissionCount }} permission{{ r.permissionCount === 1 ? '' : 's' }} <small class="text-muted">{{ r.userCount }} user{{ r.userCount === 1 ? '' : 's' }}</small></ng-template>
       <ng-template hmsCell="status" let-r><span class="status status-pill" [attr.data-status]="r.isActive ? 'Active' : 'Inactive'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></ng-template>
       <ng-template hmsCell="actions" let-r>
@@ -94,7 +94,7 @@
 <p-dialog [visible]="showRole()" (visibleChange)="!$event && closeRole()" [modal]="true" [draggable]="false"
   [header]="editing() ? (canManage ? 'Edit Role' : 'View Role') : 'Create New Role'" [style]="{ width: '56rem', maxWidth: '96vw' }">
   <form [formGroup]="roleForm" (ngSubmit)="saveRole()" novalidate id="roleForm">
-    <p class="text-muted small mb-3">A role is created under a department: pick one from the list, or use "Add new department". The department and sidebar module only choose where the user lands; the permissions below decide what they can do.</p>
+    <p class="text-muted small mb-3">A role is created under a department: pick one from the list, or use "Add new department". The department only groups the role; the permissions below decide what the user can do.</p>
     <div class="row g-3 mb-3">
       <div class="col-12 col-md-6">
         <p-floatlabel variant="on">
@@ -112,13 +112,6 @@
       <div class="col-12 col-md-6">
         <app-pick-or-add inputId="roleDept" label="Department" noun="department" [options]="config.departments" [required]="departmentRequired" [invalid]="!!fieldError('department')" formControlName="department" />
         @if (fieldError('department')) { <small class="field-error text-danger d-block mt-1">{{ fieldError('department') }}</small> }
-      </div>
-      <div class="col-12 col-md-6">
-        <p-floatlabel variant="on">
-          <p-select inputId="roleModule" formControlName="module" [options]="moduleOptions" optionLabel="label" optionValue="value" [filter]="true" filterBy="label" appendTo="body" styleClass="w-100 h-44-select" [class.ng-invalid]="!!fieldError('module')" [class.ng-dirty]="submitted()"></p-select>
-          <label for="roleModule">Sidebar Module</label>
-        </p-floatlabel>
-        @if (fieldError('module')) { <small class="field-error text-danger d-block mt-1">{{ fieldError('module') }}</small> }
       </div>
       <div class="col-12 d-flex align-items-center gap-2">
         <p-toggleswitch inputId="roleActive" formControlName="isActive" />

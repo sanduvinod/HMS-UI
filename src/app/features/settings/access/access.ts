@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
@@ -24,7 +23,7 @@ import { selectPermissions, selectRoles, selectSettingsSaving } from '../store/s
 
 interface AuditInfo { id: string; occurredAtUtc: string; actorUsername: string | null; action: string; entityType: string; entityId: string | null; detailsJson: string | null }
 
-export const ROLE_LABELS = { role: 'Role', department: 'Department', module: 'Sidebar Module', coverage: 'Coverage', status: 'Status', description: 'Description' } as const;
+export const ROLE_LABELS = { role: 'Role', department: 'Department', coverage: 'Coverage', status: 'Status', description: 'Description' } as const;
 
 @Component({
   selector: 'app-access',
@@ -78,7 +77,6 @@ export class Access implements OnInit {
   get departmentFilterOptions() {
     return [{ label: 'All departments', value: '' }, { label: 'No department', value: 'none' }, ...this.config.departments.map(d => ({ label: d, value: d }))];
   }
-  get moduleOptions() { return this.config.navigationModules.map(m => ({ label: m, value: m })); }
 
   search = '';
   departmentFilter = '';
@@ -94,7 +92,6 @@ export class Access implements OnInit {
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(300)],
     department: [''],
-    module: [''],
     isActive: [true],
   });
 
@@ -106,10 +103,6 @@ export class Access implements OnInit {
   get canManage() { return this.api.can('roles.manage'); }
   get canSeeAudit() { return this.api.can('audit.read'); }
   get departmentRequired() { const r = this.editing(); return !r || !!r.department; }
-
-  constructor() {
-    this.roleForm.controls.department.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.onDepartmentChange());
-  }
 
   ngOnInit(): void {
     this.store.dispatch(SettingsActions.loadPage({ slice: 'roles', filters: { page: 1 } }));
@@ -130,28 +123,21 @@ export class Access implements OnInit {
 
   exportCsv() {
     exportToCsv('roles-and-access.csv', this.roles().map((r, i) => ({
-      '#': this.firstRow() + i + 1, [ROLE_LABELS.role]: r.name, [ROLE_LABELS.department]: r.department || '—', [ROLE_LABELS.module]: r.module || '—',
+      '#': this.firstRow() + i + 1, [ROLE_LABELS.role]: r.name, [ROLE_LABELS.department]: r.department || '—',
       [ROLE_LABELS.description]: r.description || '', Permissions: r.permissionCount, Users: r.userCount, [ROLE_LABELS.status]: r.isActive ? 'Active' : 'Inactive',
     })));
   }
 
   openHistory(r: RoleRow) { this.store.dispatch(SettingsActions.openHistory({ target: { kind: 'role', id: r.id, title: r.name } })); }
 
-  private defaultModule(dept: string): string { return this.config.departmentModules[dept]?.[0] || this.config.navigationModules[0] || 'Dashboard'; }
-
   openRole(r?: RoleRow) {
     this.editing.set(r ?? null);
     this.submitted.set(false);
-    this.roleForm.reset({ name: r?.name ?? '', description: r?.description ?? '', department: r?.department ?? '', module: r?.module ?? '', isActive: r?.isActive ?? true });
+    this.roleForm.reset({ name: r?.name ?? '', description: r?.description ?? '', department: r?.department ?? '', isActive: r?.isActive ?? true });
     this.draftPermissions.set(new Set(r?.permissions ?? []));
     this.showRole.set(true);
   }
   closeRole() { this.showRole.set(false); this.editing.set(null); }
-
-  onDepartmentChange() {
-    const c = this.roleForm.controls;
-    if (c.department.value && !c.module.value) c.module.setValue(this.defaultModule(c.department.value.trim()));
-  }
 
   togglePermission(code: string, on: boolean) {
     const s = new Set(this.draftPermissions());
@@ -167,7 +153,7 @@ export class Access implements OnInit {
   moduleAll(module: string) { const codes = this.inModule(module); return codes.length > 0 && codes.every(p => this.draftPermissions().has(p.code)); }
   moduleSome(module: string) { const n = this.inModule(module).filter(p => this.draftPermissions().has(p.code)).length; return n > 0 && n < this.inModule(module).length; }
 
-  fieldError(name: 'name' | 'department' | 'module'): string {
+  fieldError(name: 'name' | 'department'): string {
     if (!this.submitted()) return '';
     const c = this.roleForm.controls;
     if (name === 'name') return c.name.value.trim().length >= 2 ? '' : 'Enter a role name of at least 2 characters.';
@@ -176,12 +162,12 @@ export class Access implements OnInit {
       if (!d) return this.departmentRequired ? 'Choose a department, or add a new one.' : '';
       return d.length < 2 || d.length > 80 ? 'Department must be 2 to 80 characters.' : '';
     }
-    return c.department.value.trim() && !c.module.value ? 'Choose the sidebar module this role opens first.' : '';
+    return '';
   }
 
   saveRole() {
     this.submitted.set(true);
-    if (this.fieldError('name') || this.fieldError('department') || this.fieldError('module')) return;
+    if (this.fieldError('name') || this.fieldError('department')) return;
     const v = this.roleForm.getRawValue();
     const r = this.editing();
     const dept = v.department.trim();
@@ -189,7 +175,7 @@ export class Access implements OnInit {
     this.store.dispatch(SettingsActions.saveRole({
       id: r?.id ?? null,
       form: {
-        name: v.name.trim(), description: v.description.trim(), department: existing ?? dept, module: v.module, isActive: v.isActive,
+        name: v.name.trim(), description: v.description.trim(), department: existing ?? dept, isActive: v.isActive,
         permissions: [...this.draftPermissions()], version: r?.version ?? null, newDepartment: !!dept && !existing,
       },
     }));

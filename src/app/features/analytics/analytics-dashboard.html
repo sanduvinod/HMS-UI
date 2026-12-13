@@ -79,20 +79,37 @@
     }
   </section>
 
-  <section class="an-four" aria-label="Billing today">
+  <section class="an-four" aria-label="Billing, laboratory and radiology">
     @if (live(); as lv) {
       @if (lv.opBilling; as ob) {
-        <a class="an-tile an-card t-green" [routerLink]="url('billing')">
-          <span>OP billing</span><strong>{{ money(ob.collectedToday) }}</strong>
-          <ul class="an-kv"><li><em>Collected today</em><b>{{ ob.receipts }} receipt(s)</b></li></ul>
+        <a class="an-tile an-card t-violet" [routerLink]="url('billing')">
+          <span>OP billing</span><strong>{{ ob.receipts }}</strong>
+          <ul class="an-kv">
+            <li><em>Receipts today</em><b>{{ ob.receipts }}</b></li>
+            <li class="sep"><em>Collected today</em><b>{{ money(ob.collectedToday) }}</b></li>
+          </ul>
         </a>
       }
       @if (lv.ipBilling; as ib) {
         <a class="an-tile an-card t-teal" [routerLink]="url('inpatient-billing')">
-          <span>IP billing</span><strong>{{ money(ib.collectedToday) }}</strong>
-          <ul class="an-kv"><li><em>Collected today</em><b>{{ ib.receipts }} receipt(s)</b></li></ul>
+          <span>IP billing</span><strong>{{ ib.receipts }}</strong>
+          <ul class="an-kv">
+            <li><em>Receipts today</em><b>{{ ib.receipts }}</b></li>
+            <li class="sep"><em>Collected today</em><b>{{ money(ib.collectedToday) }}</b></li>
+          </ul>
         </a>
       }
+    }
+    @for (x of insights()?.diagnostics ?? []; track x.department) {
+      <a class="an-tile an-card" [class.t-violet]="x.department === 'Laboratory'" [class.t-teal]="x.department === 'Radiology'" [routerLink]="url(x.department.toLowerCase())">
+        <span>{{ x.department === 'Laboratory' ? 'Laboratory tests' : 'Radiology services' }}</span><strong>{{ x.total }}</strong>
+        <ul class="an-kv">
+          <li><em>Completed</em><b>{{ x.completed }}</b></li>
+          <li><em>Pending</em><b>{{ x.pending }}</b></li>
+          @if (x.cancelled) {<li><em>Cancelled</em><b>{{ x.cancelled }}</b></li>}
+          <li class="sep"><em>Revenue</em><b>{{ money(x.revenue) }}</b></li>
+        </ul>
+      </a>
     }
   </section>
 

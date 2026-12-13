@@ -6,6 +6,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { ApiSession, errorMessage } from '../../core/services/api-session';
 import { Kpi, KpiGrid } from '../../shared/ui/kpi-grid';
 import { FilterBar } from '../../shared/ui/filter-bar';
+import { exportToCsv } from '../../shared/export-csv';
 import { Column, DataTable, HmsCell, PageRequest } from '../../shared/ui/data-table';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { StateBlock } from '../../shared/ui/state-block';
@@ -116,6 +117,15 @@ export class DoctorWorkspace implements OnInit {
   reset() { this.search = ''; this.filter = 'All'; this.page = 1; void this.refresh(); }
   onPage(e: PageRequest) { this.pageSize = e.rows; this.page = Math.floor(e.first / e.rows) + 1; void this.refresh(); }
   get hasFilters() { return !!this.search || this.filter !== 'All'; }
+
+  exportCsv() {
+    exportToCsv('doctor-workspace-patients.csv', this.rows().map((r, i) => ({
+      '#': this.firstRow() + i + 1, 'Patient': r.patientName, 'UHID': r.uhid, 'Age': r.ageYears ?? '', 'Gender': r.gender ?? '', 'Type': r.careType,
+      'Appointment / admission no.': (r.careType === 'IP' ? r.admissionNumber : r.appointmentNumber) ?? '',
+      'Time / bed': r.careType === 'IP' ? (r.bed ? 'Bed ' + r.bed : '') : (r.appointmentTime ?? ''), 'Doctor': r.doctorName, 'Assigned nurse': r.nurseName ?? '',
+      'Consultation': this.consultLabel(r), 'Priority': r.priority, 'State': r.state,
+    })));
+  }
 
   open(r: WorkspaceRow) {
     void this.router.navigate(['/doctor-workspace/visit'], { queryParams: { patientId: r.patientId, appointmentId: r.appointmentId ?? undefined, admissionId: r.admissionId ?? undefined } });

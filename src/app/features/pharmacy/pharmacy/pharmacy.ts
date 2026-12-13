@@ -1,5 +1,5 @@
 import { Dialog } from 'primeng/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
@@ -16,6 +16,8 @@ import { activityCenter } from '../../../core/services/activity-center';
 import { Toast } from '../../../shared/toast/toast';
 import { Column, DataTable, HmsCell, PageRequest } from '../../../shared/ui/data-table';
 import { FilterBar } from '../../../shared/ui/filter-bar';
+import { hasAction } from '../../../shared/row-actions';
+import { BulkInvoiceButton } from '../../../shared/bulk-invoice/bulk-invoice-button';
 import { StateBlock } from '../../../shared/ui/state-block';
 import { PharmacyIndents } from '../indents/pharmacy-indents';
 import { DxActions } from '../indents/store/dx.actions';
@@ -43,7 +45,7 @@ type Tab = 'indents' | 'stock' | 'dispense' | 'walkin' | 'history' | 'catalogue'
 
 @Component({
   selector: 'app-pharmacy',
-  imports: [PageHeader, PrescriptionQueue, Dialog, DatePipe, FormsModule, ReactiveFormsModule, PharmacyIndents, PharmacyMasters, PharmacyDashboard, LookupSelect, Toast, DatePicker, Select, FloatLabel, InputText, Textarea, Checkbox, ProgressSpinner, DataTable, HmsCell, FilterBar, StateBlock],
+  imports: [PageHeader, PrescriptionQueue, Dialog, DatePipe, FormsModule, ReactiveFormsModule, PharmacyIndents, PharmacyMasters, PharmacyDashboard, LookupSelect, Toast, DatePicker, Select, FloatLabel, InputText, Textarea, Checkbox, ProgressSpinner, DataTable, HmsCell, FilterBar, StateBlock, BulkInvoiceButton],
   templateUrl: './pharmacy.html',
   styleUrls: ['../../patients/patient-view/patient-view.css', './pharmacy.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -54,6 +56,11 @@ export class Pharmacy implements LeaveCheck {
   private readonly dataStore = inject(PharmacyStore);
   private readonly patientStore = inject(PatientStore);
   private readonly memberBenefit = inject(MemberBenefit);
+
+  /** Sales ticked for the bulk Invoice button. */
+  readonly has = (row: unknown, action: string) => hasAction(row as { allowedActions?: string[] }, action);
+  readonly pickedSales = signal<string[]>([]);
+  onSalesIssued(): void { this.pickedSales.set([]); this.refreshSales(); }
 
   readonly salesColumns: Column[] = [
     { field: 'saleNumber', header: 'Invoice' }, { field: 'patientName', header: 'Patient' }, { field: 'saleType', header: 'Type' },
@@ -303,7 +310,7 @@ export class Pharmacy implements LeaveCheck {
       const walkIn = this.isWalkIn;
       if (walkIn && this.dispenseForm.controls.customerPhone.invalid) throw new Error('Enter a valid phone number, or leave it blank.');
       const patient = walkIn
-        ? { id: '', name: this.dispenseForm.controls.customerName.value.trim() || 'Walk-in customer', dob: '', sex: '', phone: this.dispenseForm.controls.customerPhone.value.trim(), city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' }
+        ? { id: '', name: this.dispenseForm.controls.customerName.value.trim() || 'Walk-in customer', dob: '', sex: '', title: '', phone: this.dispenseForm.controls.customerPhone.value.trim(), city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' }
         : this.patients.find(p => p.id === this.patientId);
       if (walkIn) this.saleType = 'Walk-in';
       if (!patient || (!walkIn && !this.prescription.trim())) throw new Error('Select patient and enter the prescription or reference.');

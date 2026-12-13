@@ -74,7 +74,7 @@
         <p-select inputId="patientSexFilter" [options]="sexOptions" [ngModel]="sexFilter"
           (ngModelChange)="onSexFilterChange($event)" optionLabel="label" optionValue="value"
           styleClass="w-100 h-44-select" aria-label="Filter by gender"></p-select>
-        <label for="patientSexFilter">{{ L.sex }}</label>
+        <label for="patientSexFilter">Gender</label>
       </p-floatlabel>
     </div>
   </hms-filter-bar>
@@ -87,7 +87,7 @@
       <ng-template hmsCell="name" let-p let-i="index">
         <div class="patient-cell">
           <span class="patient-avatar" [class.lilac]="i % 3 === 1" [class.peach]="i % 3 === 2" aria-hidden="true">{{ initials(p.name) }}</span>
-          <button type="button" class="name-link" (click)="view(p)">{{ p.name }}</button>
+          <button type="button" class="name-link" (click)="view(p)">{{ titledName(p) }}</button>
         </div>
       </ng-template>
       <ng-template hmsCell="id" let-p><span class="record-id">{{ p.id }}</span></ng-template>
@@ -95,11 +95,11 @@
       <ng-template hmsCell="registered" let-p>{{ dateText(p.registered) }}</ng-template>
       <ng-template hmsCell="actions" let-p>
         <div class="pt-btn-group">
-          <button type="button" class="pt-btn view" title="View patient" [attr.aria-label]="'View ' + p.name" (click)="view(p)">
+          <button type="button" class="pt-btn view" title="View patient" [attr.aria-label]="'View ' + titledName(p)" (click)="view(p)">
             <i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span>
           </button>
           @if (canEditPatients) {
-          <button type="button" class="pt-btn edit" title="Edit patient" [attr.aria-label]="'Edit ' + p.name" (click)="editPatient(p)">
+          <button type="button" class="pt-btn edit" title="Edit patient" [attr.aria-label]="'Edit ' + titledName(p)" (click)="editPatient(p)">
             <i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Edit</span>
           </button>
           }

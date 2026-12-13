@@ -19,21 +19,27 @@ export interface PayoutSummary {
   recipientCount: number; patientCount: number; pendingSettlements: number; categories: PayoutCategory[];
 }
 export interface PayoutRecipient {
-  recipientId: string; recipientName: string; patientCount: number; billCount: number; billedAmount: number; recipientAmount: number;
+  recipientId: string; recipientName: string; patientCount: number; billCount: number; generatedAmount: number; receivedAmount: number; billedAmount: number; recipientAmount: number;
   hospitalAmount: number; settledAmount: number; outstandingAmount: number; status: 'Pending' | 'Settled'; lastSettledAtUtc: string | null;
 }
 export interface PayoutBill {
   billNumber: string; billDateUtc: string; sourceType: string; patientName: string; patientUhid: string; patientType: 'OP' | 'IP';
+  generatedAmount: number; receivedAmount: number; settledAmount: number; outstandingAmount: number;
   billedAmount: number; recipientAmount: number; hospitalAmount: number; status: 'Pending' | 'Settled'; settledAtUtc: string | null;
   settlementNumber: string | null; categories: PayoutCategory[];
 }
 export interface PayoutDetail {
-  recipientId: string; recipientName: string; billedAmount: number; recipientAmount: number; hospitalAmount: number; settledAmount: number;
+  recipientId: string; recipientName: string; generatedAmount: number; receivedAmount: number; billedAmount: number; recipientAmount: number; hospitalAmount: number; settledAmount: number;
   outstandingAmount: number; totalBills: number; page: number; pageSize: number; categories: PayoutCategory[]; bills: PayoutBill[];
 }
 export interface PayoutSettlement {
   id: string; settlementNumber: string; recipientType: string; recipientId: string; recipientName: string; paymentMode: string; remarks: string;
   amount: number; billedAmount: number; hospitalAmount: number; entryCount: number; settledAtUtc: string; settledByName: string;
+}
+/** Running totals of one referral registration: what its patients generated, what was received, and how that splits. */
+export interface ReferralTotals {
+  registrationId: string; recipientName: string; generatedAmount: number; receivedAmount: number; billedAmount: number;
+  recipientAmount: number; hospitalAmount: number; settledAmount: number; outstandingAmount: number;
 }
 export interface PayoutPage<T> { items: T[]; totalCount: number; page: number; pageSize: number }
 
@@ -60,6 +66,7 @@ export class PaymentsApiService {
   detail(type: PayoutType, id: string, f: PayoutFilters): Observable<PayoutDetail> {
     return this.http.get<PayoutDetail>(`${this.base}/${type}/recipients/${id}`, { params: this.params(f) }).pipe(this.fail());
   }
+  referralTotals(id: string): Observable<ReferralTotals> { return this.http.get<ReferralTotals>(`${this.base}/referral/recipients/${id}/totals`).pipe(this.fail()); }
   settlements(type: PayoutType, f: PayoutFilters): Observable<PayoutPage<PayoutSettlement>> {
     return this.http.get<PayoutPage<PayoutSettlement>>(`${this.base}/${type}/settlements`, { params: this.params({ recipient: f.recipient, from: f.from, to: f.to, page: f.page, pageSize: f.pageSize }) }).pipe(this.fail());
   }

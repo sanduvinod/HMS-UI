@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,6 +11,8 @@ import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Column, DataTable, HmsCell, PageRequest } from '../../../shared/ui/data-table';
 import { FilterBar } from '../../../shared/ui/filter-bar';
+import { hasAction } from '../../../shared/row-actions';
+import { BulkInvoiceButton } from '../../../shared/bulk-invoice/bulk-invoice-button';
 import { Kpi, KpiGrid } from '../../../shared/ui/kpi-grid';
 import { StateBlock } from '../../../shared/ui/state-block';
 import { ApiSession } from '../../../core/services/api-session';
@@ -28,7 +30,7 @@ import {
 @Component({
   selector: 'app-op-billing-list',
   standalone: true,
-  imports: [DataTable, HmsCell, FilterBar, KpiGrid, StateBlock, FormsModule, DecimalPipe, Select, SelectButton, DatePicker, FloatLabel],
+  imports: [BulkInvoiceButton, DataTable, HmsCell, FilterBar, KpiGrid, StateBlock, FormsModule, DecimalPipe, Select, SelectButton, DatePicker, FloatLabel],
   templateUrl: './op-billing-list.html',
   styleUrls: ['./op-billing-list.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +42,10 @@ export class OpBillingList implements OnInit {
   private readonly api = inject(ApiSession);
 
   readonly L = OP_LABELS;
+  readonly has = hasAction;
+  /** Invoices ticked for the bulk Invoice button. */
+  readonly picked = signal<string[]>([]);
+  onIssued(): void { this.picked.set([]); this.refresh(); }
   readonly dateText = (v: string) => {
     const d = new Date(v && !v.endsWith('Z') ? v + 'Z' : v);
     return isNaN(d.getTime()) ? dateText(v?.slice(0, 10)) : dateText(d.toLocaleDateString('en-CA'));

@@ -41,6 +41,14 @@ export interface AnalyticsInsights {
     paymentModeTrend: { bucket: string; byMode: Record<string, number> }[]; paymentModes: string[];
     outstandingAgeing: { label: string; amount: number; count: number }[]; topMedicines: RankedAmount[] | null;
   } | null;
+  /** Laboratory and Radiology activity in the chosen dates (only the departments the user may see). */
+  diagnostics: DiagnosticDepartment[];
+}
+
+export interface DiagnosticDepartment {
+  department: 'Laboratory' | 'Radiology';
+  total: number; completed: number; pending: number; cancelled: number; revenue: number;
+  topServices: RankedAmount[];
 }
 
 export interface LiveAppointment { id: string; time: string; patientName: string; doctor: string; department: string; status: string }

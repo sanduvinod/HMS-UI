@@ -5,6 +5,8 @@
   </div>
 }
 
+<app-diagnostics-dashboard [department]="department" />
+
 <section class="dx-tiles" aria-label="Summary">
   <div class="dx-tile"><span>Awaiting payment</span><b>{{ counts()['AwaitingPayment'] ?? 0 }}</b></div>
   <div class="dx-tile"><span>Awaiting {{ department === 'Radiology' ? 'check-in' : 'sample' }}</span><b>{{ counts()['Ordered'] ?? 0 }}</b></div>
@@ -17,8 +19,12 @@
 <section class="card directory records-section shadow-sm mb-4" [attr.aria-label]="title + ' worklist'">
   <div class="dash-toolbar records-head">
     <span class="dash-title"><i class="pi" [class.pi-filter]="department === 'Laboratory'" [class.pi-image]="department === 'Radiology'" aria-hidden="true"></i> {{ title }} Worklist</span>
-    <span class="text-muted small">Orders come from OP and IP billing. Nothing is created here.</span>
+    <span class="d-inline-flex align-items-center gap-3">
+      <hms-bulk-invoice-button kind="diagnostic-reports" [navigate]="false" [ids]="pickedOrders()" (cleared)="pickedOrders.set([])" (issued)="onIssued($event)" />
+      <span class="text-muted small">Orders come from OP and IP billing. Nothing is created here.</span>
+    </span>
   </div>
+  @if (issueNote()) { <div class="alert alert-info py-2 small" role="status">{{ issueNote() }} <button type="button" class="btn btn-link btn-sm p-0 ms-2" (click)="issueNote.set('')">Dismiss</button></div> }
 
   <ul class="nav nav-pills gap-2 mb-3" role="tablist">
     <li class="nav-item"><button type="button" class="nav-link" role="tab" [class.active]="tab() === 'worklist'" [attr.aria-selected]="tab() === 'worklist'" (click)="setTab('worklist')">Worklist</button></li>
@@ -30,7 +36,7 @@
   </ul>
 
   <hms-filter-bar [search]="search()" placeholder="Search by patient, UHID, order, test or number..." searchLabel="Search orders" [hasFilters]="!!search() || !!status() || !!extFilter()" [busy]="loading()"
-    [actions]="['reset', 'refresh']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="load()">
+    [actions]="['reset', 'refresh', 'export']" (searchChange)="onSearch($event)" (reset)="reset()" (refresh)="load()" (exportCsv)="exportCsv()">
     <div class="col-6 col-lg-3">
       @if (tab() === 'worklist') {
         <p-select [options]="statusOptions" [ngModel]="status()" (ngModelChange)="onStatus($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select" aria-label="Filter by status"></p-select>
@@ -41,12 +47,12 @@
   </hms-filter-bar>
 
   <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
-    <hms-data-table class="patient-table" [columns]="columns()" [rows]="items()" [lazy]="true" [numbered]="true" [total]="total()" [first]="firstRow()" [pageSize]="pageSize()"
+    <hms-data-table class="patient-table" [columns]="columns()" [rows]="items()" [lazy]="true" [numbered]="true" [selectable]="true" rowKey="id" [(selected)]="pickedOrders" [total]="total()" [first]="firstRow()" [pageSize]="pageSize()"
       [pageSizeOptions]="[10, 20, 50]" [loading]="loading()" noun="orders" [label]="title + ' orders table'"
       [emptyMessage]="search() || status() || extFilter() ? 'No orders match the search or filter.' : (tab() === 'external' ? 'Nothing has been sent to another ' + (department === 'Radiology' ? 'centre' : 'laboratory') + '.' : 'No ' + title.toLowerCase() + ' orders yet. They appear here when the front desk bills a ' + title.toLowerCase() + ' service.')"
       (page)="onPage($event)">
       <ng-template hmsCell="order" let-o>
-        <b>{{ o.orderNumber }}</b>
+        <b>{{ o.orderNumber }}</b>@if (o.reportIssued) { <span class="badge bg-success ms-2">Report Issued</span> }
         <small class="text-muted d-block">{{ o.source }}</small>
         @if (o.priority === 'Urgent') { <span class="dx-urgent">Urgent</span> }
       </ng-template>
@@ -60,24 +66,29 @@
       <ng-template hmsCell="status" let-o><span class="dx-status" [attr.data-status]="statusClass(o)">{{ label(o) }}</span></ng-template>
       <ng-template hmsCell="actions" let-o>
         <div class="pt-btn-group">
-          @if (roleOk() && o.status === 'Ordered') {
-            <button type="button" class="pt-btn edit" title="Collect the sample" (click)="openDialog('collect', o)"><i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Register case' : 'Collect sample' }}</span></button>
+          @if (has(o, 'collect_sample')) {
+            <button type="button" class="pt-btn edit" title="Collect the sample" aria-label="Collect the sample" (click)="openDialog('collect', o)"><i class="pi pi-check" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Register case' : 'Collect sample' }}</span></button>
           }
-          @if (o.status === 'Collected') {
-            <button type="button" class="pt-btn invoice" title="Enter the values" (click)="view(o)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Write report' : 'Enter values' }}</span></button>
-            @if (roleOk()) { <button type="button" class="pt-btn view" title="Send to another laboratory or hospital" (click)="openDialog('external', o)"><i class="pi pi-send" aria-hidden="true"></i><span class="pt-btn-text">Assign to {{ extName }}</span></button> }
+          @if (has(o, 'enter_values')) {
+            <button type="button" class="pt-btn invoice" title="Enter the values" aria-label="Enter the values" (click)="view(o)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">{{ department === 'Radiology' ? 'Write report' : 'Enter values' }}</span></button>
           }
-          @if (o.status === 'ExternalSent') {
-            @if (roleOk() && !o.externalReceivedAtUtc) { <button type="button" class="pt-btn edit" (click)="externalReceived(o)"><i class="pi pi-inbox" aria-hidden="true"></i><span class="pt-btn-text">Result received</span></button> }
-            @if (o.externalReceivedAtUtc) { <button type="button" class="pt-btn invoice" (click)="view(o)"><i class="pi pi-pencil" aria-hidden="true"></i><span class="pt-btn-text">Enter values</span></button> }
-            @if (roleOk()) { <button type="button" class="pt-btn view" title="Bring the test back in-house" (click)="recall(o)"><i class="pi pi-undo" aria-hidden="true"></i><span class="pt-btn-text">Bring back</span></button> }
+          @if (has(o, 'send_external')) {
+            <button type="button" class="pt-btn view" title="Send to another laboratory or hospital" aria-label="Send to another laboratory or hospital" (click)="openDialog('external', o)"><i class="pi pi-send" aria-hidden="true"></i><span class="pt-btn-text">Assign to {{ extName }}</span></button>
           }
-          @if (o.status === 'Completed') {
-            <button type="button" class="pt-btn invoice" title="Generate the report" (click)="generateReport(o)"><i class="pi pi-print" aria-hidden="true"></i><span class="pt-btn-text">Generate Report</span></button>
-            <button type="button" class="pt-btn view" title="View the report values" (click)="view(o)"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+          @if (has(o, 'result_received')) {
+            <button type="button" class="pt-btn edit" title="Mark the result as received" aria-label="Mark the result as received" (click)="externalReceived(o)"><i class="pi pi-inbox" aria-hidden="true"></i><span class="pt-btn-text">Result received</span></button>
           }
-          @if (roleOk() && (o.status === 'Ordered' || o.status === 'Collected' || o.status === 'ExternalSent')) {
-            <button type="button" class="pt-btn cancel" title="Cancel this order" (click)="openDialog('cancel', o)"><i class="pi pi-times" aria-hidden="true"></i><span class="pt-btn-text">Cancel</span></button>
+          @if (has(o, 'bring_back')) {
+            <button type="button" class="pt-btn view" title="Bring the test back in-house" aria-label="Bring the test back in-house" (click)="recall(o)"><i class="pi pi-undo" aria-hidden="true"></i><span class="pt-btn-text">Bring back</span></button>
+          }
+          @if (has(o, 'generate_report')) {
+            <button type="button" class="pt-btn invoice" title="Generate the report" aria-label="Generate the report" (click)="generateReport(o)"><i class="pi pi-print" aria-hidden="true"></i><span class="pt-btn-text">Generate Report</span></button>
+          }
+          @if (has(o, 'view')) {
+            <button type="button" class="pt-btn view" title="View the report values" aria-label="View the report values" (click)="view(o)"><i class="pi pi-eye" aria-hidden="true"></i><span class="pt-btn-text">View</span></button>
+          }
+          @if (has(o, 'cancel')) {
+            <button type="button" class="pt-btn cancel" title="Cancel this order" aria-label="Cancel this order" (click)="openDialog('cancel', o)"><i class="pi pi-times" aria-hidden="true"></i><span class="pt-btn-text">Cancel</span></button>
           }
         </div>
       </ng-template>
@@ -97,7 +108,18 @@
       }
       @case ('external') {
         <div class="row g-3">
-          <div class="col-12"><p-floatlabel variant="on"><input id="dxLab" pInputText class="w-100" [(ngModel)]="extLab" maxlength="200"><label for="dxLab">{{ department === 'Radiology' ? 'External centre' : 'External laboratory' }} or hospital <span class="text-danger">*</span></label></p-floatlabel></div>
+          <div class="col-12">
+            <app-pick-or-add inputId="dxLab" [label]="extName + ' or hospital'" [noun]="department === 'Radiology' ? 'centre' : 'laboratory'" [options]="providerNames()" [required]="true" [invalid]="!!dlgError() && !extLab.trim()" [(ngModel)]="extLab" />
+            @if (picked(); as p) {
+              <small class="text-muted d-block mt-1"><i class="pi pi-check-circle text-success me-1" aria-hidden="true"></i>Already registered@if (p.phone) { · {{ p.phone }} }@if (p.contactPerson) { · {{ p.contactPerson }} }@if (p.address) { · {{ p.address }} }</small>
+            }
+          </div>
+          @if (isNewProvider()) {
+            <div class="col-12 col-md-6"><p-floatlabel variant="on"><input id="dxContact" pInputText class="w-100" [(ngModel)]="extContact" maxlength="150" autocomplete="off"><label for="dxContact">Contact person</label></p-floatlabel></div>
+            <div class="col-12 col-md-6"><p-floatlabel variant="on"><input id="dxPhone" pInputText class="w-100" [(ngModel)]="extPhone" maxlength="20" inputmode="tel" autocomplete="off"><label for="dxPhone">Phone</label></p-floatlabel></div>
+            <div class="col-12"><p-floatlabel variant="on"><input id="dxAddress" pInputText class="w-100" [(ngModel)]="extAddress" maxlength="300" autocomplete="off"><label for="dxAddress">Address</label></p-floatlabel></div>
+            <small class="text-muted d-block mt-0">This {{ department === 'Radiology' ? 'centre' : 'laboratory' }} is not registered yet. It is saved when you assign, so next time you only select it.</small>
+          }
           <div class="col-12 col-md-6"><label class="dx-lbl" for="dxExp">Result expected on</label><input id="dxExp" type="date" class="form-control" [(ngModel)]="extExpected"></div>
           <div class="col-12"><p-floatlabel variant="on"><textarea pTextarea id="dxNote" rows="2" class="w-100" [(ngModel)]="extNote" maxlength="500"></textarea><label for="dxNote">Note (optional)</label></p-floatlabel></div>
         </div>

@@ -4,13 +4,16 @@ export interface Patient {
   aadhaar?: string;
   email?: string;
   occupation?: string;
-  referredBy?: string;
+  registrationId?: string;
   registrationName?: string;
   registrationPhone?: string;
   postalCode?: string;
   id: string;
   name: string;
   dob: string;
+  /** Mr., Mrs., Ms. or Master. Picking one pre-fills the gender below. */
+  title: string;
+  /** Male, Female or Other. Starts from the title but can be changed. */
   sex: string;
   phone: string;
   altPhone?: string;

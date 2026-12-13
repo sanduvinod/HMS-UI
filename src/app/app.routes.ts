@@ -63,6 +63,20 @@ const featureRoutes: Routes = [
     loadComponent: () => import('./features/op-billing/op-invoice-print/op-invoice-print').then(m => m.OpInvoicePrint),
     data: { key: 'billing', permissions: ['billing.read'] }, canActivate: [permissionGuard],
   },
+  {
+    path: 'appointments/opd-paper', title: 'OPD papers · HMS',
+    loadComponent: () => import('./features/appointments/opd-paper/opd-paper').then(m => m.OpdPaperPage),
+    data: { key: 'appointments', permissions: ['appointments.read'] }, canActivate: [permissionGuard],
+  },
+  {
+    path: 'appointments/:id/opd-paper', title: 'OPD paper · HMS',
+    loadComponent: () => import('./features/appointments/opd-paper/opd-paper').then(m => m.OpdPaperPage),
+    data: { key: 'appointments', permissions: ['appointments.read'] }, canActivate: [permissionGuard],
+  },
+  {
+    path: 'invoices/print', title: 'Invoices · HMS',
+    loadComponent: () => import('./features/invoices/bulk-invoice-print').then(m => m.BulkInvoicePrint),
+  },
   feature('inpatient-billing', () => import('./features/ip-billing/ip-billing-list/ip-billing-list').then(m => m.IpBillingList)),
   {
     path: 'ip-billing/new', title: 'New IP bill · HMS',

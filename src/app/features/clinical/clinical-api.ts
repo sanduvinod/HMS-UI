@@ -64,7 +64,7 @@ export class ApiClinicalStore extends ClinicalStore {
   private fromDto(c: ConsultationDto): ClinicalRecord {
     const visibleId = this.patients.visibleIdFor(c.patientId);
     const patient = this.patients.list().find(p => p.id === visibleId)
-      ?? { id: visibleId, name: c.patientName, dob: '', sex: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
+      ?? { id: visibleId, name: c.patientName, dob: '', sex: '', title: '', phone: '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
     const admission = this.inpatient.admissions.find(a => (a as { apiId?: string }).apiId === c.admissionId);
     return {
       apiId: c.id, id: (c.kind === 'Discharge summary' ? 'DS-' : 'CN-') + c.id.slice(0, 8).toUpperCase(),

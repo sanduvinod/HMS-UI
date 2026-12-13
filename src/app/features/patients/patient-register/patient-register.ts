@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { PATIENT_TITLES, genderOfTitle } from '../patient-titles';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -26,6 +27,8 @@ import { Skeleton } from 'primeng/skeleton';
 import { HospitalConfig } from '../../../core/services/hospital-config';
 import { confirmAsk } from '../../../shared/confirm';
 import { SettingsHttpService } from '../../settings/store/settings-http.service';
+import type { HospitalListsDto } from '../../settings/settings-api';
+import { PaymentsApiService, ReferralTotals } from '../../payments/payments-api.service';
 import { PatientNotice } from '../patient-notice';
 import { Patient } from '../patient-store';
 import { PATIENT_LABELS, ageText, ageYears, dateText } from '../patient-fields';
@@ -68,6 +71,7 @@ export class PatientRegister implements OnInit, OnDestroy {
   private readonly noticeBoard = inject(PatientNotice, { optional: true });
   private readonly fb = inject(FormBuilder);
   private readonly settingsHttp = inject(SettingsHttpService);
+  private readonly payments = inject(PaymentsApiService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly L = PATIENT_LABELS;
@@ -97,6 +101,7 @@ export class PatientRegister implements OnInit, OnDestroy {
       name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/.*\S.*/)]],
       dob: [''],
       age: ['', [Validators.pattern(/^[0-9]{1,3}$/), Validators.max(130)]],
+      title: ['', Validators.required],
       sex: ['', Validators.required],
       phone: ['', [Validators.required, Validators.pattern(/^[6-9][0-9]{9}$/)]],
       altPhone: ['', Validators.pattern(/^([6-9][0-9]{9})?$/)],
@@ -104,7 +109,6 @@ export class PatientRegister implements OnInit, OnDestroy {
       email: ['', [Validators.email]],
       occupation: [''],
       postalCode: ['', Validators.pattern(/^([0-9]{6})?$/)],
-      referredBy: [''],
       registration: [''],
       city: [''],
       address: [''],
@@ -118,12 +122,20 @@ export class PatientRegister implements OnInit, OnDestroy {
   private saved = false;
   private loadedEdit = false;
 
+  readonly titleOptions = [...PATIENT_TITLES];
   readonly genderOptions = [
     { label: 'Female', value: 'Female' },
     { label: 'Male', value: 'Male' },
     { label: 'Other', value: 'Other' },
     { label: 'Not specified', value: 'Not specified' },
   ];
+
+  /** Picking a title pre-fills the gender (Mr./Master = Male, Mrs./Ms. = Female). It runs only on a pick, so an edited patient keeps the gender it was saved with, and the gender can still be changed by hand afterwards. */
+  onTitleChange(): void {
+    const title = this.patientForm.controls.title.value;
+    const gender = genderOfTitle(title);
+    if (title && gender !== 'Other') this.patientForm.controls.sex.setValue(gender);
+  }
 
   constructor() {
     this.editingPatientId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -171,7 +183,7 @@ export class PatientRegister implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.settingsHttp.lists().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: l => this.referralDoctors.set(l.referrals.map(r => ({ name: r.name, phone: r.phone }))),
+      next: l => { this.referralDoctors.set(l.referrals); this.onRegistrationChange(); },
       error: () => { /* keep the list already loaded in the hospital config */ },
     });
     if (this.editingPatientId) {
@@ -200,6 +212,7 @@ export class PatientRegister implements OnInit, OnDestroy {
       name: p.name || '',
       dob: p.dob || '',
       age: years === null ? '' : String(years),
+      title: p.title || '',
       sex: p.sex || '',
       phone: (p.phone || '').replaceAll(' ', ''),
       altPhone: (p.altPhone || '').replaceAll(' ', ''),
@@ -207,8 +220,7 @@ export class PatientRegister implements OnInit, OnDestroy {
       email: p.email || '',
       occupation: p.occupation || '',
       postalCode: p.postalCode || '',
-      referredBy: p.referredBy || '',
-      registration: p.registrationName ? `${p.registrationName}|${p.registrationPhone || ''}` : '',
+      registration: p.registrationId || '',
       city: p.city || '',
       address: p.address || '',
       emergencyName: p.emergencyName || '',
@@ -224,6 +236,7 @@ export class PatientRegister implements OnInit, OnDestroy {
       name: '',
       dob: '',
       age: '',
+      title: '',
       sex: '',
       phone: '',
       altPhone: '',
@@ -231,7 +244,6 @@ export class PatientRegister implements OnInit, OnDestroy {
       email: '',
       occupation: '',
       postalCode: '',
-      referredBy: '',
       registration: '',
       city: '',
       address: '',
@@ -240,32 +252,51 @@ export class PatientRegister implements OnInit, OnDestroy {
     };
   }
 
-  get referralOptions() {
-    return [
-      { label: 'Self / None', value: 'Self' },
-      { label: 'Direct Walk-in', value: 'Direct Walk-in' },
-      ...(this.config.referrals || []).map(r => ({ label: r.name, value: r.name })),
-    ];
-  }
+  /** Active referral doctors registered under Referral Doctor → Registration, with their configured shares. Refreshed each time the screen opens. */
+  private readonly referralDoctors = signal<HospitalListsDto['referrals']>([]);
 
-  /** Referral doctors from the database (active ones), refreshed each time the screen opens so new registrations show up. */
-  private readonly referralDoctors = signal<{ name: string; phone: string }[] | null>(null);
-
-  /** Registration dropdown options: every active referral doctor, shown as "Name — Phone"; searchable by either. */
+  /** The Registration dropdown: every active registered referral doctor, shown as "Name — Phone"; searchable by either. The value is the registration's id. */
   readonly registrationOptions = computed(() =>
-    (this.referralDoctors() ?? this.config.referrals ?? []).map(r => ({
-      name: r.name, phone: r.phone, label: r.phone ? `${r.name} — ${r.phone}` : r.name, value: `${r.name}|${r.phone}`,
-    })));
+    this.referralDoctors().map(r => ({ id: r.id, name: r.name, phone: r.phone, label: r.phone ? `${r.name} — ${r.phone}` : r.name, value: r.id })));
 
   get selectedRegistration() {
     const v = this.patientForm.controls.registration.value;
     return this.registrationOptions().find(o => o.value === v) ?? null;
   }
 
-  /** A referral doctor was picked: fill the registration details, and the Referred By field if it is still empty. */
+  /** The configured shares of the chosen doctor, one row per category, worked out the same way the payment engine does. */
+  readonly sharePreview = signal<{ category: string; opDoctor: number; opHospital: number; ipDoctor: number; ipHospital: number }[]>([]);
+  /** What this referral doctor's patients have generated and received so far, and how it splits. Null when the user may not see payments. */
+  readonly referralTotals = signal<ReferralTotals | null>(null);
+  readonly totalsLoading = signal(false);
+  private totalsFor = '';
+
+  /** A referral doctor was picked (or cleared): show their configured shares and running totals straight from the registration. */
   onRegistrationChange(): void {
-    const sel = this.selectedRegistration;
-    if (sel && !this.patientForm.controls.referredBy.value) this.patientForm.controls.referredBy.setValue(sel.name);
+    const sel = this.referralDoctors().find(r => r.id === this.patientForm.controls.registration.value) ?? null;
+    this.referralTotals.set(null);
+    if (!sel) { this.sharePreview.set([]); this.totalsFor = ''; return; }
+    const pct = (v: number | null) => v ?? (sel.kind === 'Percentage' ? sel.value : 0);
+    const row = (category: string, op: number | null, ip: number | null) => {
+      const o = Math.min(100, Math.max(0, pct(op))), i = Math.min(100, Math.max(0, pct(ip)));
+      return { category, opDoctor: o, opHospital: 100 - o, ipDoctor: i, ipHospital: 100 - i };
+    };
+    this.sharePreview.set([
+      row('Consultation', sel.opConsultationSharePercentage, sel.ipConsultationSharePercentage),
+      row('Services', sel.opServicesSharePercentage, sel.ipServicesSharePercentage),
+      row('Laboratory', sel.opLaboratorySharePercentage, sel.ipLaboratorySharePercentage),
+      row('Radiology', sel.opRadiologySharePercentage, sel.ipRadiologySharePercentage),
+      row('Pharmacy', sel.opPharmacySharePercentage, sel.ipPharmacySharePercentage),
+    ]);
+    this.totalsFor = sel.id; this.totalsLoading.set(true);
+    this.payments.referralTotals(sel.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: t => { if (this.totalsFor === sel.id) { this.referralTotals.set(t); this.totalsLoading.set(false); } },
+      error: () => { if (this.totalsFor === sel.id) this.totalsLoading.set(false); },
+    });
+  }
+
+  money(n: number | null | undefined): string {
+    return '₹ ' + (n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   get dirty(): boolean {
@@ -296,6 +327,7 @@ export class PatientRegister implements OnInit, OnDestroy {
       name: (v.name || '').trim(),
       dob,
       age: dob ? null : age,
+      title: v.title || '',
       sex: v.sex || '',
       phone: (v.phone || '').replace(/\s/g, ''),
       altPhone: (v.altPhone || '').replace(/\s/g, ''),
@@ -305,9 +337,9 @@ export class PatientRegister implements OnInit, OnDestroy {
       aadhaar: v.aadhaar || '',
       email: v.email || '',
       occupation: v.occupation || '',
-      referredBy: v.referredBy || '',
-      registrationName: this.selectedRegistration?.name ?? (v.registration ? String(v.registration).split('|')[0] : ''),
-      registrationPhone: this.selectedRegistration?.phone ?? (v.registration ? String(v.registration).split('|')[1] ?? '' : ''),
+      registrationId: this.selectedRegistration?.id ?? '',
+      registrationName: this.selectedRegistration?.name ?? '',
+      registrationPhone: this.selectedRegistration?.phone ?? '',
       postalCode: v.postalCode || '',
       emergencyName: v.emergencyName || '',
       emergencyPhone: (v.emergencyPhone || '').replace(/\s/g, ''),

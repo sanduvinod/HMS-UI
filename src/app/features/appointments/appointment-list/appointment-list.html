@@ -92,7 +92,14 @@
       Appointment Records
       <span class="count-pill badge bg-light text-primary border ms-1">{{ totalRecords() | number }}</span>
     </span>
-    <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    <span class="d-inline-flex align-items-center gap-2">
+      <hms-bulk-invoice-button kind="op-invoices" backTo="/appointments" [ids]="pickedInvoiceIds()" (cleared)="picked.set([])" (issued)="onIssued()" />
+      <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2" [disabled]="!picked().length" (click)="opdSelected()" aria-label="Open the OPD papers of the selected appointments">
+        <i class="pi pi-print" aria-hidden="true"></i><span>OPD@if (picked().length) { ({{ picked().length }}) }</span>
+      </button>
+      @if (unbilledPicked() > 0) { <small class="text-muted">{{ unbilledPicked() }} selected without an invoice yet</small> }
+      <span class="sample-tag badge bg-success-subtle text-success border border-success-subtle">LIVE</span>
+    </span>
   </div>
 
   <hms-filter-bar [search]="search" placeholder="Search by name, phone, token or doctor..." searchLabel="Search appointments" [hasFilters]="hasFilters"
@@ -114,7 +121,7 @@
   </hms-filter-bar>
 
   <div class="card p-0 overflow-hidden border patient-table-card" [attr.aria-busy]="loading()">
-    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" trackKey="id"
+    <hms-data-table class="patient-table" [columns]="columns" [rows]="rows()" [lazy]="true" [numbered]="true" [selectable]="true" rowKey="apiId" [(selected)]="picked" trackKey="id"
       [total]="totalRecords()" [first]="firstRow()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizeOptions" [loading]="loading()"
       noun="appointments" label="Appointment records" [emptyMessage]="hasFilters ? 'No appointments found. Try a different search or period.' : 'No appointments found.'"
       (page)="onPage($event)">
@@ -130,35 +137,37 @@
       <ng-template hmsCell="status" let-a><hms-status-badge [status]="a.status" /></ng-template>
       <ng-template hmsCell="actions" let-a>
             <div class="pt-btn-group">
-              @if (canChange && a.status === 'Booked') {
-              <button type="button" class="pt-btn checkin" [disabled]="a.date !== today"
-                [title]="a.date === today ? 'Check in patient' : 'Check-in opens on ' + a.date"
-                aria-label="Check in patient" (click)="advance(a)">
+              @if (has(a, 'check_in')) {
+              <button type="button" class="pt-btn checkin" title="Check in patient" aria-label="Check in patient" (click)="advance(a)">
                 <i class="pi pi-sign-in" aria-hidden="true"></i>
               </button>
               }
-              @if (canChange && a.status === 'Checked in') {
-              <button type="button" class="pt-btn checkin" title="Complete consultation" aria-label="Complete consultation" (click)="advance(a)">
-                <i class="pi pi-check-circle" aria-hidden="true"></i>
+              @if (has(a, 'opd')) {
+              <button type="button" class="pt-btn invoice" [title]="a.status === 'Completed' ? 'Open the OPD paper' : 'Open the OPD paper and complete the visit'" aria-label="OPD paper" (click)="opd(a)">
+                <i class="pi pi-print" aria-hidden="true"></i><span class="pt-btn-text">OPD</span>
               </button>
               }
-              @if (canBill && billable(a)) {
+              @if (has(a, 'bill')) {
               <button type="button" class="pt-btn invoice" title="Bill this visit" aria-label="Bill this visit" (click)="bill(a)">
                 <i class="pi pi-receipt" aria-hidden="true"></i><span class="pt-btn-text">Bill</span>
               </button>
               }
-              @if (canOpenInvoice && a.invoiceId) {
+              @if (has(a, 'invoice')) {
               <button type="button" class="pt-btn invoice" title="Open the OP invoice" aria-label="Open the OP invoice" (click)="invoice(a)">
                 <i class="pi pi-file" aria-hidden="true"></i><span class="pt-btn-text">Invoice</span>
               </button>
               }
+              @if (has(a, 'view')) {
               <button type="button" class="pt-btn view" title="View appointment" aria-label="View appointment" (click)="view(a)">
                 <i class="pi pi-eye" aria-hidden="true"></i>
               </button>
-              @if (canChange && a.status === 'Booked') {
+              }
+              @if (has(a, 'reschedule')) {
               <button type="button" class="pt-btn edit" title="Reschedule" aria-label="Reschedule appointment" (click)="reschedule(a)">
                 <i class="pi pi-calendar-clock" aria-hidden="true"></i>
               </button>
+              }
+              @if (has(a, 'cancel')) {
               <button type="button" class="pt-btn cancel" title="Cancel visit" aria-label="Cancel visit" (click)="requestCancel(a)">
                 <i class="pi pi-times" aria-hidden="true"></i>
               </button>

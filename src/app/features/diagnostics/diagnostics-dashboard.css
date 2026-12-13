@@ -1,0 +1,21 @@
+.dx-dash { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.dash-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 14px; }
+.dash-title { display: inline-flex; align-items: baseline; gap: 8px; margin-right: auto; font-size: 15px; font-weight: 700; color: var(--ink); }
+.dash-title i { color: var(--primary); align-self: center; }
+.is-loading { opacity: .6; transition: opacity .15s; }
+.dx-overview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dx-chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--ink-2); }
+.dx-chip b { margin-left: 4px; color: var(--ink); }
+.dx-chip.active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+
+:host ::ng-deep .period-switch .p-togglebutton { font-weight: 600; font-size: 13px; }
+:host ::ng-deep .period-switch .p-togglebutton.p-togglebutton-checked { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
+:host ::ng-deep .period-switch .p-togglebutton.p-togglebutton-checked::before { background: var(--primary); }
+:host ::ng-deep .period-switch .p-togglebutton-content { background: transparent; box-shadow: none; }
+
+@media (max-width: 767.98px) {
+  .dash-title { flex: 1 1 100%; }
+  :host ::ng-deep .period-switch { max-width: 100%; flex: 1 1 100%; }
+  :host ::ng-deep .period-switch .p-selectbutton { width: 100%; flex-wrap: wrap; }
+  :host ::ng-deep .period-switch .p-togglebutton { flex: 1 1 auto; padding-inline: 14px; }
+}

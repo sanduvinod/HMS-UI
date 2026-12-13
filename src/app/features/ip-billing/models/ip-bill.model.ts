@@ -17,11 +17,17 @@ export interface IpBillRow {
   gross: number; discount: number; total: number; paid: number; due: number; refund: number; status: IpPayStatus;
   charges: IpChargeRow[]; payments: IpPaymentRow[]; history: string[];
   stayDays: number; bedStays: IpBedStay[]; diagnosticOrders: IpDxOrder[];
+  /** True once the bulk Invoice action generated this discharged stay's invoice. */
+  reportIssued?: boolean;
+  /** Buttons the API offers for this row. */
+  allowedActions: string[];
 }
 
 export interface IpBillDto {
   id: string; admissionNumber: string; patientId: string; patientName: string; patientUhid: string; doctorId: string; doctorName: string;
   doctorSpecialization: string; bedNumber: string; admissionDate: string; dischargeDate: string | null; admissionReason: string; status: string;
+  reportIssued?: boolean;
+  allowedActions?: string[];
   grossTotal: number; discountAmount: number; netTotal: number; advancePaid: number; balanceDue: number; history: string[]; stayDays?: number; bedStays?: IpBedStay[]; diagnosticOrders?: IpDxOrder[];
   charges: { id: string; category: string; description: string; unitPrice: number; quantity: number; totalPrice: number; chargeDate: string; doctorId: string | null; doctorName: string | null; isAuto?: boolean }[];
   payments: { id: string; amount: number; paymentMode: string; transactionReference: string | null; paymentDate: string; receiptNumber: string }[];
@@ -40,7 +46,7 @@ export function ipBillFromDto(a: IpBillDto): IpBillRow {
       date: c.chargeDate, doctorId: c.doctorId ?? null, doctorName: c.doctorName ?? null, isAuto: !!c.isAuto,
     })),
     payments: (a.payments ?? []).map(p => ({ id: p.id, receiptNumber: p.receiptNumber, date: p.paymentDate, amount: p.amount, mode: p.paymentMode, reference: p.transactionReference || '' })),
-    history: a.history ?? [],
+    history: a.history ?? [], reportIssued: !!a.reportIssued, allowedActions: a.allowedActions ?? [],
     stayDays: a.stayDays ?? 0, bedStays: a.bedStays ?? [], diagnosticOrders: a.diagnosticOrders ?? [],
   };
 }

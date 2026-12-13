@@ -77,7 +77,8 @@ export class Payments implements OnInit {
     { field: 'recipientName', header: 'Name' },
     { field: 'patientCount', header: 'Patients', align: 'end' },
     { field: 'billCount', header: 'Bills', align: 'end' },
-    { field: 'billedAmount', header: 'Billed', align: 'end' },
+    { field: 'generatedAmount', header: 'Generated', align: 'end' },
+    { field: 'receivedAmount', header: 'Received', align: 'end' },
     { field: 'recipientAmount', header: 'Earned', align: 'end' },
     { field: 'hospitalAmount', header: 'Hospital', align: 'end' },
     { field: 'settledAmount', header: 'Settled', align: 'end' },
@@ -242,6 +243,7 @@ export class Payments implements OnInit {
     return '₹ ' + (n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   pct(n: number): string { return `${n}%`; }
+  share(part: number, whole: number): number { return whole ? Math.round(part / whole * 10000) / 100 : 0; }
   when(utc: string | null): string {
     if (!utc) return '—';
     const d = new Date(utc.endsWith('Z') ? utc : utc + 'Z');
@@ -258,7 +260,7 @@ export class Payments implements OnInit {
       return;
     }
     exportToCsv(`${this.type()}-payments`, this.rows().map(r => ({
-      Name: r.recipientName, Patients: r.patientCount, Bills: r.billCount, Billed: r.billedAmount, Earned: r.recipientAmount, Hospital: r.hospitalAmount,
+      Name: r.recipientName, Patients: r.patientCount, Bills: r.billCount, Generated: r.generatedAmount, Received: r.receivedAmount, Earned: r.recipientAmount, Hospital: r.hospitalAmount,
       Settled: r.settledAmount, Outstanding: r.outstandingAmount, Status: r.status,
     })));
   }

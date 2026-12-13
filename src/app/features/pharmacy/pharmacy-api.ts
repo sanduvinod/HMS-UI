@@ -101,7 +101,7 @@ export class ApiPharmacyStore extends PharmacyStore {
   private fromDto(s: PharmacySaleDto): Sale {
     const visibleId = s.patientId ? this.patients.visibleIdFor(s.patientId) : '';
     const patient = (visibleId ? this.patients.list().find(p => p.id === visibleId) : undefined)
-      ?? { id: visibleId, name: s.patientName, dob: '', sex: '', phone: s.customerPhone ?? '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
+      ?? { id: visibleId, name: s.patientName, dob: '', sex: '', title: '', phone: s.customerPhone ?? '', city: '', address: '', emergencyName: '', emergencyPhone: '', registered: '' };
     return {
       apiId: s.id, id: s.saleNumber, issuedDay: localDayOf(s.soldAtUtc), patient: { ...patient }, at: new Date(s.soldAtUtc).toLocaleString('en-IN'),
       prescription: s.prescriptionReference,

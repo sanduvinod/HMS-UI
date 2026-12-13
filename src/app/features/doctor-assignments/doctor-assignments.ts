@@ -1,4 +1,5 @@
 import { Kpi, KpiGrid } from '../../shared/ui/kpi-grid';
+import { exportToCsv } from '../../shared/export-csv';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Select } from 'primeng/select';
@@ -121,6 +122,13 @@ export class DoctorAssignments implements OnInit {
   resetFilters() { this.doctorFilter = ''; this.careFilter = ''; this.activeOnly = true; this.applyFilters(); }
   onPage(e: PageRequest) { this.pageSize.set(e.rows); this.page.set(Math.floor(e.first / e.rows) + 1); void this.load(); }
 
+  exportCsv() {
+    exportToCsv('doctor-assignments.csv', this.rows().map((r, i) => ({
+      '#': this.firstRow() + i + 1, 'Patient': r.patientName, 'UHID': r.patientUhid, 'Doctor': r.doctorName, 'Specialization': r.specialization ?? '', 'Care': r.careType,
+      'Assigned': this.when(r.assignedAtUtc), 'Source': this.sourceLabel(r.source), 'Assigned by': r.assignedBy ?? '', 'Reason': r.reason ?? '',
+      'Status': r.isActive ? 'Active' : 'Ended', 'Ended': r.isActive ? '' : this.when(r.endedAtUtc), 'Ended by': r.endedBy ?? '', 'End reason': r.endReason ?? '',
+    })));
+  }
   sourceLabel(s: string) { return SOURCES[s] ?? s; }
   when(utc: string | null): string {
     if (!utc) return '—';

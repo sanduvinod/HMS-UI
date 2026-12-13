@@ -4,8 +4,8 @@ import { DEFAULT_PAGE_SIZE, LazyStoreLoader, ListQueryParams, buildQueryPath, un
 import { Patient, PatientStore } from './patient-store';
 
 interface PatientDto {
-  id: string; uhid: string; fullName: string; dob: string | null; age?: number | null; gender: string; bloodGroup: string | null; phone: string;
-  email: string | null; nationalId: string | null; occupation: string | null; referredBy: string | null; registrationName: string | null; registrationPhone: string | null;
+  id: string; uhid: string; fullName: string; dob: string | null; age?: number | null; title: string; gender: string; bloodGroup: string | null; phone: string;
+  email: string | null; nationalId: string | null; occupation: string | null; registrationId: string | null; registrationName: string | null; registrationPhone: string | null;
   addressLine1: string | null; city: string | null; postalCode: string | null;
   emergencyContactName: string | null; emergencyContactPhone: string | null; registeredDate: string;
 }
@@ -14,18 +14,18 @@ function patientFromDto(d: PatientDto): Patient {
   return {
     apiId: d.id,
     id: (d.uhid && d.uhid.trim()) ? d.uhid.trim() : (d.id || ('pat-' + Math.random().toString(36).substring(2, 9))),
-    name: d.fullName, dob: d.dob || '', age: d.age ?? null, sex: d.gender, phone: d.phone, city: d.city || '',
+    name: d.fullName, dob: d.dob || '', age: d.age ?? null, title: d.title || '', sex: d.gender || '', phone: d.phone, city: d.city || '',
     address: d.addressLine1 || '', emergencyName: d.emergencyContactName || '', emergencyPhone: d.emergencyContactPhone || '',
     registered: d.registeredDate, aadhaar: d.nationalId || '', email: d.email || '', occupation: d.occupation || '',
-    referredBy: d.referredBy || '', registrationName: d.registrationName || '', registrationPhone: d.registrationPhone || '', postalCode: d.postalCode || '',
+    registrationId: d.registrationId || '', registrationName: d.registrationName || '', registrationPhone: d.registrationPhone || '', postalCode: d.postalCode || '',
   };
 }
 
 function patientRequest(p: Patient) {
   const blank = (v?: string) => (v && v.trim() ? v.trim() : null);
   return {
-    fullName: p.name.trim(), dob: p.dob || null, age: p.dob ? null : (p.age ?? null), clearDob: !p.dob, gender: p.sex, phone: p.phone.replace(/\s/g, ''),
-    email: blank(p.email), nationalId: blank(p.aadhaar), occupation: blank(p.occupation), referredBy: blank(p.referredBy), registrationName: blank(p.registrationName), registrationPhone: blank(p.registrationName ? p.registrationPhone : ''),
+    fullName: p.name.trim(), dob: p.dob || null, age: p.dob ? null : (p.age ?? null), clearDob: !p.dob, title: p.title, gender: p.sex || null, phone: p.phone.replace(/\s/g, ''),
+    email: blank(p.email), nationalId: blank(p.aadhaar), occupation: blank(p.occupation), registrationId: blank(p.registrationId), registrationName: blank(p.registrationName), registrationPhone: blank(p.registrationName ? p.registrationPhone : ''),
     addressLine1: blank(p.address), city: blank(p.city), postalCode: blank(p.postalCode),
     emergencyContactName: blank(p.emergencyName), emergencyContactPhone: blank(p.emergencyPhone)?.replace(/\s/g, '') ?? null,
   };

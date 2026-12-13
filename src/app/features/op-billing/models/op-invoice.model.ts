@@ -24,6 +24,10 @@ export interface OpInvoiceRow {
   discountPercent: number | null;
   /** Collected at booking beyond this bill: held for the patient. */
   advanceHeld: number;
+  /** True once the bulk Invoice action generated this invoice. */
+  reportIssued?: boolean;
+  /** Buttons the API offers for this row. */
+  allowedActions: string[];
   lines: OpLineRow[];
   receipts: OpReceiptRow[];
 }
@@ -32,7 +36,7 @@ export interface OpInvoiceDto {
   id: string; invoiceNumber: string; patientId: string; patientName: string; doctorName: string; invoiceDate: string;
   grossSubtotal: number; discountAmount: number; netTotal: number; totalPaid: number; balanceDue: number; paymentStatus: string;
   paymentMode: string; paymentReference: string | null; discountReason: string | null;
-  discountAuthorityId?: string | null; discountAuthorityName?: string | null; discountPercent?: number | null; advanceHeld?: number;
+  discountAuthorityId?: string | null; discountAuthorityName?: string | null; discountPercent?: number | null; advanceHeld?: number; reportIssued?: boolean; allowedActions?: string[];
   payments: { id: string; receiptNumber: string; paymentDate: string; amount: number; paymentMode: string; paymentReference: string | null }[];
   lines: { category: string; itemName: string; price: number; quantity: number; lineTotal: number }[];
 }
@@ -44,7 +48,7 @@ export function opInvoiceFromDto(i: OpInvoiceDto): OpInvoiceRow {
     subtotal: i.grossSubtotal, discount: i.discountAmount, total: i.netTotal, paid, due,
     status: due <= 0 ? 'Paid' : paid <= 0 ? 'Unpaid' : 'Part paid',
     mode: i.paymentMode, reference: i.paymentReference || '', reason: i.discountReason || '',
-    authorityId: i.discountAuthorityId ?? null, authorityName: i.discountAuthorityName ?? null, discountPercent: i.discountPercent ?? null, advanceHeld: i.advanceHeld ?? 0,
+    authorityId: i.discountAuthorityId ?? null, authorityName: i.discountAuthorityName ?? null, discountPercent: i.discountPercent ?? null, advanceHeld: i.advanceHeld ?? 0, reportIssued: !!i.reportIssued, allowedActions: i.allowedActions ?? [],
     lines: (i.lines ?? []).map(l => ({ category: l.category, name: l.itemName, price: l.price, quantity: l.quantity, total: l.lineTotal })),
     receipts: (i.payments ?? []).map(p => ({ id: p.id, receiptNumber: p.receiptNumber, date: p.paymentDate, amount: p.amount, mode: p.paymentMode, reference: p.paymentReference || '' })),
   };

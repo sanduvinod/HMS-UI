@@ -103,7 +103,8 @@
       [loading]="loading()" [noun]="noun().toLowerCase() + 's'" [label]="noun() + ' payments table'"
       [emptyMessage]="hasFilters() ? 'No payments match these filters.' : 'No payments yet. Shares appear here as bills are paid.'" (page)="onPage($event)">
       <ng-template hmsCell="recipientName" let-r><button type="button" class="name-link" (click)="open(r)">{{ r.recipientName }}</button></ng-template>
-      <ng-template hmsCell="billedAmount" let-r><span class="amt">{{ money(r.billedAmount) }}</span></ng-template>
+      <ng-template hmsCell="generatedAmount" let-r><span class="amt">{{ money(r.generatedAmount) }}</span></ng-template>
+      <ng-template hmsCell="receivedAmount" let-r><span class="amt">{{ money(r.receivedAmount) }}</span></ng-template>
       <ng-template hmsCell="recipientAmount" let-r><span class="amt amt-r">{{ money(r.recipientAmount) }}</span></ng-template>
       <ng-template hmsCell="hospitalAmount" let-r><span class="amt amt-h">{{ money(r.hospitalAmount) }}</span></ng-template>
       <ng-template hmsCell="settledAmount" let-r><span class="amt">{{ money(r.settledAmount) }}</span></ng-template>
@@ -134,17 +135,22 @@
   @if (detailError()) { <p class="text-danger">{{ detailError() }}</p> }
   @if (detail(); as d) {
   <div class="sum-strip">
-    <div><small>Total Bill Amount</small><strong>{{ money(d.billedAmount) }}</strong></div>
-    <div><small>Total {{ recipientWord() }} Share</small><strong class="amt-r">{{ money(d.recipientAmount) }}</strong></div>
-    <div><small>Total Hospital Share</small><strong class="amt-h">{{ money(d.hospitalAmount) }}</strong></div>
-    <div><small>Total Settled</small><strong>{{ money(d.settledAmount) }}</strong></div>
-    <div><small>Outstanding {{ recipientWord() }} Payment</small><strong class="amt-o">{{ money(d.outstandingAmount) }}</strong></div>
+    <div><small>Total Generated</small><strong>{{ money(d.generatedAmount) }}</strong></div>
+    <div><small>Total Received</small><strong>{{ money(d.receivedAmount) }}</strong></div>
+    <div><small>Not Yet Received</small><strong>{{ money(d.generatedAmount - d.receivedAmount) }}</strong></div>
+    <div><small>{{ recipientWord() }} Share (configured)</small><strong>{{ d.billedAmount ? pct(share(d.recipientAmount, d.billedAmount)) : '—' }}</strong></div>
+    <div><small>{{ recipientWord() }} Share Earned</small><strong class="amt-r">{{ money(d.recipientAmount) }}</strong></div>
+    <div><small>Hospital Share (configured)</small><strong>{{ d.billedAmount ? pct(share(d.hospitalAmount, d.billedAmount)) : '—' }}</strong></div>
+    <div><small>Hospital Share Amount</small><strong class="amt-h">{{ money(d.hospitalAmount) }}</strong></div>
+    <div><small>Already Paid</small><strong>{{ money(d.settledAmount) }}</strong></div>
+    <div><small>Remaining Payable</small><strong class="amt-o">{{ money(d.outstandingAmount) }}</strong></div>
   </div>
+  <p class="text-muted small">Shares are worked out on the money actually received, not on the bill total. A bill that is only partly paid earns its share as each payment arrives.</p>
 
   <h3 class="h6 fw-semibold">Service-wise breakdown</h3>
   <div class="table-responsive mb-3">
     <table class="cat-table">
-      <thead><tr><th>Category</th><th class="r">Total Billed</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
+      <thead><tr><th>Category</th><th class="r">Total Received</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
       <tbody>
         @for (c of d.categories; track c.category) {
         <tr><td>{{ c.category }}</td><td class="r amt">{{ money(c.billedAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.recipientPercent) : '—' }}</td><td class="r amt amt-r">{{ money(c.recipientAmount) }}</td><td class="r">{{ c.billedAmount ? pct(c.hospitalPercent) : '—' }}</td><td class="r amt amt-h">{{ money(c.hospitalAmount) }}</td></tr>
@@ -164,12 +170,13 @@
         <span class="text-muted small ms-2">{{ day(b.billDateUtc) }}</span>
       </div>
       <div class="small">{{ b.patientName }} · <span class="record-id">{{ b.patientUhid }}</span></div>
+      <div class="small text-muted">Generated {{ money(b.generatedAmount) }} · Received {{ money(b.receivedAmount) }} · Paid {{ money(b.settledAmount) }} · Payable {{ money(b.outstandingAmount) }}</div>
       <span class="pay-status" [class.pending]="b.status === 'Pending'" [class.settled]="b.status === 'Settled'">
         {{ b.status }}@if (b.settledAtUtc) { · {{ when(b.settledAtUtc) }} }
       </span>
     </div>
     <table class="cat-table">
-      <thead><tr><th>Category</th><th class="r">Billed</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
+      <thead><tr><th>Category</th><th class="r">Received</th><th class="r">{{ recipientWord() }} %</th><th class="r">{{ recipientWord() }} Amount</th><th class="r">Hospital %</th><th class="r">Hospital Amount</th></tr></thead>
       <tbody>
         @for (c of b.categories; track c.category) {
         <tr><td>{{ c.category }}</td><td class="r amt">{{ money(c.billedAmount) }}</td><td class="r">{{ pct(c.recipientPercent) }}</td><td class="r amt amt-r">{{ money(c.recipientAmount) }}</td><td class="r">{{ pct(c.hospitalPercent) }}</td><td class="r amt amt-h">{{ money(c.hospitalAmount) }}</td></tr>
@@ -186,10 +193,20 @@
 </p-dialog>
 
 <!-- Settlement -->
-<p-dialog [visible]="!!settleTarget()" (visibleChange)="!$event && closeSettle()" [modal]="true" [draggable]="false" header="Settle Payment" [style]="{ width: '30rem', maxWidth: '94vw' }">
+<p-dialog [visible]="!!settleTarget()" (visibleChange)="!$event && closeSettle()" [modal]="true" [draggable]="false" header="Settle Payment" [style]="{ width: '34rem', maxWidth: '94vw' }">
   @if (settleTarget(); as t) {
-  <p class="mb-3">Settle <strong>{{ money(t.outstandingAmount) }}</strong> outstanding to <strong>{{ t.recipientName }}</strong>
+  <p class="mb-2">Settle <strong>{{ money(t.outstandingAmount) }}</strong> outstanding to <strong>{{ t.recipientName }}</strong>
     ({{ t.billCount }} bill{{ t.billCount === 1 ? '' : 's' }}). The settlement date and time are recorded automatically.</p>
+  <table class="table table-sm mb-3">
+    <tbody>
+      <tr><td>Total generated</td><td class="text-end">{{ money(t.generatedAmount) }}</td></tr>
+      <tr><td>Total received</td><td class="text-end">{{ money(t.receivedAmount) }}</td></tr>
+      <tr><td>{{ recipientWord() }} share earned</td><td class="text-end">{{ money(t.recipientAmount) }}</td></tr>
+      <tr><td>Hospital share</td><td class="text-end">{{ money(t.hospitalAmount) }}</td></tr>
+      <tr><td>Already paid</td><td class="text-end">{{ money(t.settledAmount) }}</td></tr>
+      <tr class="fw-semibold"><td>Remaining payable (settled now)</td><td class="text-end">{{ money(t.outstandingAmount) }}</td></tr>
+    </tbody>
+  </table>
   <p-floatlabel variant="on" class="d-block mb-3">
     <p-select inputId="settleMode" [options]="modeOptions" [(ngModel)]="settleMode" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-100 h-44-select"
       [class.ng-invalid]="settleSubmitted() && !settleMode"></p-select>

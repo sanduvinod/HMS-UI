@@ -31,7 +31,7 @@ export interface PermissionInfo { code: string; module: string; name: string; de
 export interface PageResult<T> { items: T[]; total: number; totalAll: number; counts: Record<string, number>; page: number; pageSize: number }
 
 export interface RoleForm {
-  name: string; description: string; department: string; module: string; isActive: boolean; permissions: string[]; version: number | null;
+  name: string; description: string; department: string; isActive: boolean; permissions: string[]; version: number | null;
   newDepartment: boolean;
 }
 export interface AuthorityForm { name: string; email: string | null; percentage: number; description: string | null; isActive: boolean }

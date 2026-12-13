@@ -1,0 +1,22 @@
+:host { display: block; }
+.opd-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 16px; }
+.opd-sheet { max-width: 900px; margin: 0 auto 32px; background: #fff; color: #111; border: 1px solid var(--border); padding: 28px 32px; font-family: 'Times New Roman', Times, serif; font-size: 14px; }
+.opd-top { display: flex; justify-content: space-between; font-family: Arial, sans-serif; font-size: 11px; color: #333; margin-bottom: 10px; }
+.opd-hospital { display: flex; gap: 14px; align-items: center; justify-content: center; text-align: center; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 14px; }
+.opd-hospital h1 { font-size: 20px; margin: 0 0 2px; font-weight: 700; }
+.opd-logo { width: 64px; height: 64px; object-fit: contain; }
+.opd-doctor { line-height: 1.5; margin-bottom: 18px; }
+.opd-doctor-name { font-size: 16px; font-weight: 600; text-transform: uppercase; }
+.opd-title { text-align: center; font-size: 14px; font-weight: 700; margin: 18px 0 10px; letter-spacing: .03em; }
+.opd-grid { width: 100%; border-collapse: collapse; border: 1px solid #888; }
+.opd-grid td { border: 1px solid #888; padding: 4px 8px; }
+.opd-grid td:first-child { width: 58%; }
+.opd-vitals { margin: 18px 0 0 auto; width: 180px; line-height: 1.7; }
+.opd-notes { margin: 14px 0; line-height: 1.6; }
+.opd-meds { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+.opd-meds th, .opd-meds td { border: 1px solid #888; padding: 4px 6px; text-align: left; }
+@media print {
+  .opd-sheet { page-break-after: always; break-after: page; }
+  .opd-sheet:last-of-type { page-break-after: auto; break-after: auto; }
+  .opd-sheet { border: 0; padding: 0; max-width: none; margin: 0; }
+}

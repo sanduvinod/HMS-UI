@@ -5,7 +5,6 @@ import { RouterLink } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
-import { localDay } from '../../core/services/hospital-config';
 import { errorMessage } from '../../core/services/api-session';
 import { BarChart } from '../../shared/charts/bar-chart';
 import { DonutChart } from '../../shared/charts/donut-chart';
@@ -19,9 +18,9 @@ import { urlOf } from '../../core/navigation';
 import { AnalyticsApi, AnalyticsInsights, AnalyticsOverview, LiveDashboard, PeriodCompare } from './analytics-api';
 
 type Preset = '7' | '30' | '90' | '365' | 'custom';
-const pad = (n: number) => String(n).padStart(2, '0');
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+// "Today" is the hospital's Asia/Kolkata calendar day, whatever the browser's own time zone is.
+const istDay = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const daysAgo = (n: number) => { const d = new Date(istDay() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
 
 @Component({
@@ -40,7 +39,7 @@ export class AnalyticsDashboard {
   ];
   readonly preset = signal<Preset>('30');
   readonly from = signal(daysAgo(29));
-  readonly to = signal(localDay());
+  readonly to = signal(istDay());
   readonly data = signal<AnalyticsOverview | null>(null);
   readonly live = signal<LiveDashboard | null>(null);
   readonly liveError = signal('');
@@ -141,7 +140,7 @@ export class AnalyticsDashboard {
   choose(p: Preset) {
     this.preset.set(p);
     this.from.set(daysAgo(Number(p) - 1));
-    this.to.set(localDay());
+    this.to.set(istDay());
     void this.load();
   }
 

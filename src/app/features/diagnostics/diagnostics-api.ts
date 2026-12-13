@@ -15,14 +15,25 @@ export interface DxOrder {
   externalLabName: string | null; externalSentAtUtc: string | null; externalExpectedOn: string | null; externalNote: string | null; externalReceivedAtUtc: string | null;
   method: string | null; sample: string | null; results: DxResultLine[]; freeForm: boolean; findings: string | null; impression: string | null;
   preparedBy: string | null; completedAtUtc: string | null; verifiedBy: string | null; verifiedByTitle: string | null; createdAtUtc: string; history: string[]; paymentPending: boolean;
+  /** True once the bulk Invoice action generated this order's report. */
+  reportIssued?: boolean;
+  /** Buttons the API offers for this row. */
+  allowedActions?: string[];
 }
 
 export interface DxOrderPage {
   items: DxOrder[]; totalCount: number; statusCounts: Record<string, number>; urgentOpen: number; completedToday: number; externalAwaited: number; externalReceived: number; page: number; pageSize: number;
 }
 
+export interface DxProvider { id: string; department: DxDepartment; name: string; contactPerson: string | null; phone: string | null; address: string | null }
+export interface DxNewProvider { name: string; contactPerson?: string; phone?: string; address?: string }
+
+export interface DxPeriod { key: 'today' | 'yesterday' | 'last7' | 'last30'; label: string; from: string; to: string; received: number; completed: number; pending: number }
+export interface DxDashboard { department: string; today: string; periods: DxPeriod[] }
+
 export interface DxTransition {
   to: 'Collected' | 'ExternalSent' | 'ExternalReceived' | 'Recall' | 'Completed' | 'Cancelled'; boxNumber?: string; externalLabName?: string; externalExpectedOn?: string | null;
+  externalProviderId?: string; newProvider?: DxNewProvider;
   note?: string; reason?: string; report?: DxReport; verifiedBy?: string; verifiedByTitle?: string;
 }
 
@@ -50,6 +61,12 @@ export class DiagnosticsApi {
     if (f.priority) p = p.set('priority', f.priority);
     if (f.search.trim()) p = p.set('search', f.search.trim());
     return this.http.get<DxOrderPage>(`${this.api}/diagnostics/orders`, { params: p }).pipe(this.fail());
+  }
+  dashboard(department: DxDepartment): Observable<DxDashboard> {
+    return this.http.get<DxDashboard>(`${this.api}/diagnostics/orders/dashboard`, { params: new HttpParams().set('department', department) }).pipe(this.fail());
+  }
+  providers(department: DxDepartment): Observable<DxProvider[]> {
+    return this.http.get<DxProvider[]>(`${this.api}/diagnostics/orders/providers`, { params: new HttpParams().set('department', department) }).pipe(this.fail());
   }
   order(id: string): Observable<DxOrder> { return this.http.get<DxOrder>(`${this.api}/diagnostics/orders/${id}`).pipe(this.fail()); }
   saveResults(id: string, report: DxReport): Observable<DxOrder> { return this.http.put<DxOrder>(`${this.api}/diagnostics/orders/${id}/results`, report).pipe(this.fail()); }
